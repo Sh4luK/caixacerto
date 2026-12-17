@@ -21,8 +21,8 @@ function Guard({ area, children }: { area: Area; children: React.ReactNode }) {
   const { can } = useAuth();
   if (!can(area)) {
     return (
-      <div className="mx-auto mt-16 max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center">
-        <h2 className="font-semibold">Acesso restrito</h2>
+      <div className="mx-auto mt-10 max-w-md rounded-3xl bg-white p-6 text-center sm:mt-16">
+        <h2 className="font-display text-xl font-bold tracking-tight">Acesso restrito</h2>
         <p className="mt-1 text-sm text-slate-500">Seu cargo não tem acesso a esta área. Troque o operador ou volte ao início.</p>
       </div>
     );

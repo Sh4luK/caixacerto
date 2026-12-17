@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { post } from "../lib/api";
 import { brl, whatsappLink } from "../lib/format";
 import type { Insight } from "../lib/types";
-import { Badge, Button, severityLabel, severityTone } from "./ui";
+import { Badge, Button, RoundButton, severityLabel, severityTone } from "./ui";
 
 const ACTION_LABEL: Record<string, string> = {
   create_purchase: "Gerar pedido de compra",
@@ -65,8 +65,7 @@ export default function InsightCard({ insight, compact }: { insight: Insight; co
   const Icon = insight.severity === "alta" ? AlertTriangle : Lightbulb;
 
   return (
-    <article className={clsx("rounded-xl border bg-white p-4 shadow-sm",
-      insight.severity === "alta" ? "border-red-200" : insight.severity === "media" ? "border-amber-200" : "border-slate-200")}>
+    <article className={clsx("rounded-3xl bg-white p-4 sm:p-5", insight.severity === "alta" && "ring-1 ring-red-200")}>
       <div className="flex items-start gap-3">
         <Icon className={clsx("mt-0.5 h-5 w-5 shrink-0", insight.severity === "alta" ? "text-red-600" : insight.severity === "media" ? "text-amber-600" : "text-sky-600")} aria-hidden />
         <div className="min-w-0 flex-1">
@@ -74,7 +73,7 @@ export default function InsightCard({ insight, compact }: { insight: Insight; co
             <Badge tone={severityTone[insight.severity]}>{severityLabel[insight.severity]}</Badge>
             <Badge>{CATEGORY_LABEL[insight.category] ?? insight.category}</Badge>
           </div>
-          <h3 className="font-medium leading-snug text-slate-900">{insight.title}</h3>
+          <h3 className="font-display text-lg font-semibold leading-tight tracking-tight text-ink">{insight.title}</h3>
           {Number(insight.impact_value) > 0 && (
             <div className="mt-0.5 text-sm text-slate-600">
               <span className="font-semibold tabular-nums text-slate-900">{brl(insight.impact_value)}</span> {insight.impact_label}
@@ -92,19 +91,21 @@ export default function InsightCard({ insight, compact }: { insight: Insight; co
             </table>
           )}
           {open && insight.evidence && a?.type !== "create_purchase" && (
-            <pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2 text-[11px] text-slate-600">{JSON.stringify(insight.evidence, null, 1)}</pre>
+            <pre className="mt-2 overflow-x-auto rounded-2xl bg-slate-50 p-3 text-[11px] text-slate-600">{JSON.stringify(insight.evidence, null, 1)}</pre>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {a && ACTION_LABEL[a.type] && (
-              <Button onClick={() => apply.mutate()} loading={apply.isPending} className="py-1.5">
+              <Button onClick={() => apply.mutate()} loading={apply.isPending} size="sm" className="min-h-[44px] w-full px-4 sm:w-auto">
                 <Check className="h-4 w-4" />{ACTION_LABEL[a.type]}
               </Button>
             )}
-            {!a && <Button variant="secondary" className="py-1.5" onClick={() => dismiss.mutate(true)} loading={dismiss.isPending}>Marcar como resolvida</Button>}
-            <Button variant="ghost" className="py-1.5" onClick={() => dismiss.mutate(false)} title="Descartar por 7 dias"><X className="h-4 w-4" />Descartar</Button>
-            <button className="ml-auto flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800" onClick={() => setOpen(!open)}>
-              {open ? <>Menos <ChevronUp className="h-3.5 w-3.5" /></> : <>Detalhes <ChevronDown className="h-3.5 w-3.5" /></>}
-            </button>
+            {!a && <Button variant="secondary" size="sm" className="min-h-[44px] w-full px-4 sm:w-auto" onClick={() => dismiss.mutate(true)} loading={dismiss.isPending}>Marcar como resolvida</Button>}
+            <Button variant="ghost" size="sm" className="min-h-[44px] px-4" onClick={() => dismiss.mutate(false)} title="Descartar por 7 dias"><X className="h-4 w-4" />Descartar</Button>
+            <span className="ml-auto flex items-center gap-2 text-xs font-medium text-slate-600">
+              {open ? "Menos" : "Detalhes"}
+              <RoundButton tone="outline" className="!h-11 !w-11" label={open ? "Menos detalhes" : "Mais detalhes"} aria-expanded={open} onClick={() => setOpen(!open)}
+                icon={open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />} />
+            </span>
           </div>
           {actionDetail(a) && <div className="mt-1 text-xs text-slate-500">{actionDetail(a)}</div>}
           {msg && <div className="mt-2 text-xs text-slate-600">{msg}</div>}
