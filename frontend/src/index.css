@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100; }
+  .label { @apply mb-1 block text-xs font-medium text-slate-600; }
+  .th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .td { @apply px-3 py-2 text-sm; }
+  .prose-assessora p { @apply mb-2 last:mb-0; }
+  .prose-assessora ul { @apply mb-2 list-disc pl-5; }
+  .prose-assessora ol { @apply mb-2 list-decimal pl-5; }
+  .prose-assessora li { @apply mb-1; }
+  .prose-assessora strong { @apply font-semibold text-slate-900; }
+  .prose-assessora h1, .prose-assessora h2, .prose-assessora h3 { @apply mb-1 mt-2 font-semibold; }
+  .prose-assessora table { @apply my-2 w-full text-xs; }
+  .prose-assessora th, .prose-assessora td { @apply border border-slate-200 px-2 py-1 text-left; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

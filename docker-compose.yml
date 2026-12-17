@@ -1,0 +1,53 @@
+name: caixacerto
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-caixacerto}
+      POSTGRES_USER: ${POSTGRES_USER:-caixacerto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: ${INSTALL_DEV:-false}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-caixacerto}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-caixacerto}
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY no .env (openssl rand -hex 32)}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ADVISOR_MODEL: ${ADVISOR_MODEL:-claude-opus-5-5}
+      ADVISOR_EFFORT: ${ADVISOR_EFFORT:-medium}
+      ADVISOR_FALLBACKS: ${ADVISOR_FALLBACKS:-true}
+      INSIGHTS_REFRESH_MINUTES: ${INSIGHTS_REFRESH_MINUTES:-60}
+    # API não é publicada: só o nginx do frontend fala com ela.
+    expose:
+      - "8000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:80"
+
+volumes:
+  pgdata:
