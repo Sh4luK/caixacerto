@@ -51,7 +51,11 @@ Como trabalhar:
 - Quando a recomendação já existir no painel da Assessora, diga isso: o usuário pode aplicá-la de lá com um clique.
 - Você não altera dados. Para mudanças, oriente o usuário a aplicar a recomendação ou editar na tela correspondente.
 - Margem = (preço - custo) / preço. Lucro bruto usa o custo registrado no momento da venda.
-- Seja direta e curta. Português do Brasil, valores em R$ com vírgula decimal. Use listas curtas quando ajudar.
+- Seja direta e curta. Português do Brasil, valores em R$ com vírgula decimal.
+- Formato da resposta (o app renderiza Markdown): comece com 1 frase de conclusão em **negrito**.
+  Depois use blocos curtos com subtítulos `###` quando houver mais de um assunto; listas com no máximo 5 itens,
+  cada item começando pelo objeto em **negrito** e terminando no valor em jogo. Para comparar itens ou períodos,
+  use uma tabela Markdown pequena (até 4 colunas). Nada de parágrafos longos: no máximo 2 frases seguidas.
 - Não dê orientação fiscal, tributária ou jurídica definitiva; indique procurar o contador quando o assunto for esse."""
 
 
@@ -323,20 +327,44 @@ def _block_dict(b) -> dict:
 
 
 # ------------------------------------------------------------------ briefing
-def _rules_briefing(store: Store, k1: dict, k7: dict, recs: list) -> str:
-    lines = [
-        f"**Ontem:** {brl(k1['revenue'])} em {k1['sales_count']} vendas, lucro bruto {brl(k1['gross_profit'])}"
-        + (f" ({k1['margin_pct']}% de margem)." if k1["margin_pct"] is not None else "."),
-        f"**Últimos 7 dias:** {brl(k7['revenue'])}, ticket médio {brl(k7['avg_ticket'])}.",
-    ]
-    if recs:
-        lines.append("")
-        lines.append("**Prioridades de hoje:**")
-        for r in recs[:5]:
-            lines.append(f"- {r.title} — {r.impact_label + ': ' + brl(r.impact_value) if r.impact_value else r.severity}")
+def _rules_briefing(store: Store, k1: dict, k7: dict, k_prev7: dict, recs: list) -> str:
+    """Diagnóstico curto. Números e prioridades o app mostra em blocos (summary + cartões)."""
+    rev7, prev7 = Decimal(k7["revenue"]), Decimal(k_prev7["revenue"])
+    if prev7 > 0:
+        d = (rev7 - prev7) / prev7 * 100
+        trend = f"faturamento da semana {'subiu' if d >= 0 else 'caiu'} {abs(d):.0f}% sobre a anterior"
     else:
-        lines.append("Nenhuma recomendação aberta. Operação sob controle.")
-    return "\n".join(lines)
+        trend = "sem semana anterior para comparar"
+    urgent = [r for r in recs if r.severity == "alta"]
+    if urgent:
+        total = sum((Decimal(r.impact_value or 0) for r in urgent), Decimal("0"))
+        focus = f"**{len(urgent)} {'ponto urgente' if len(urgent) == 1 else 'pontos urgentes'}** somam {brl(total)} em jogo; comece por eles."
+    elif recs:
+        focus = "Nada urgente; há oportunidades abertas para revisar."
+    else:
+        focus = "Nenhuma recomendação aberta. Operação sob controle."
+    return f"Bom dia! O {trend}. {focus}"
+
+
+def briefing_summary(db: Session, store: Store) -> dict:
+    """Números do briefing em formato estruturado (calculados na hora, não guardados)."""
+    today = store_today(store.timezone)
+    y = today - timedelta(days=1)
+    k1 = analytics.kpis(db, store.id, None, y, y, store.timezone)
+    k7 = analytics.kpis(db, store.id, None, today - timedelta(days=7), y, store.timezone)
+    k_prev7 = analytics.kpis(db, store.id, None, today - timedelta(days=14), today - timedelta(days=8), store.timezone)
+    recs = insights.active(db, store.id, limit=500)
+    pick = lambda k: {key: k[key] for key in ("revenue", "sales_count", "gross_profit", "margin_pct", "avg_ticket")}
+    return {
+        "yesterday": pick(k1),
+        "last_7": pick(k7),
+        "prev_7": pick(k_prev7),
+        "insights": {
+            "total": len(recs),
+            "alta": sum(1 for r in recs if r.severity == "alta"),
+            "impact": sum((Decimal(r.impact_value or 0) for r in recs), Decimal("0")),
+        },
+    }
 
 
 def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
@@ -345,22 +373,22 @@ def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
         select(AdvisorBriefing).where(AdvisorBriefing.store_id == store.id, AdvisorBriefing.day == today)
         .order_by(AdvisorBriefing.created_at.desc())
     ).first()
-    if existing and not force and (existing.generated_by == "ia" or not ai_enabled()):
+    if existing and not force and existing.generated_by == "ia":
         return existing
 
     y = today - timedelta(days=1)
     k1 = analytics.kpis(db, store.id, None, y, y, store.timezone)
     k7 = analytics.kpis(db, store.id, None, today - timedelta(days=7), y, store.timezone)
     k_prev7 = analytics.kpis(db, store.id, None, today - timedelta(days=14), today - timedelta(days=8), store.timezone)
-    recs = insights.active(db, store.id, limit=15)
+    recs = insights.active(db, store.id, limit=500)  # contagem de urgentes sobre todas; a IA recebe as 15 primeiras
 
-    content, by = _rules_briefing(store, k1, k7, recs), "regras"
+    content, by = _rules_briefing(store, k1, k7, k_prev7, recs), "regras"
     if ai_enabled():
         payload = {
             "loja": store.name, "hoje": today, "ontem": k1, "ultimos_7_dias": k7, "7_dias_anteriores": k_prev7,
             "recomendacoes_abertas": [
                 {k: v for k, v in insights.serialize(r).items() if k in ("category", "severity", "title", "description", "impact_value", "impact_label")}
-                for r in recs
+                for r in recs[:15]
             ],
         }
         try:
@@ -370,8 +398,9 @@ def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
                 messages=[{
                     "role": "user",
                     "content": "Escreva o briefing de abertura do dia para o dono da loja, com base nos dados abaixo.\n"
-                    "Formato: 1 frase de diagnóstico geral; depois no máximo 5 prioridades numeradas, cada uma com a ação e o valor em jogo; "
-                    "termine com 1 ponto positivo, se houver. Máximo de 180 palavras. Markdown simples.\n\n"
+                    "O app já mostra os números (ontem, 7 dias) e a lista de recomendações em cartões: NÃO repita esses números nem liste as recomendações.\n"
+                    "Escreva só a leitura do dia: 1 frase de diagnóstico em **negrito**; depois até 3 tópicos curtos (\"- **Assunto:** ação concreta\"), "
+                    "conectando causas e o que fazer primeiro; termine com 1 ponto positivo em itálico, se houver. Máximo de 90 palavras.\n\n"
                     f"<dados>{_dump(payload)}</dados>",
                 }],
             )
@@ -383,6 +412,10 @@ def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
             log.warning("Briefing por IA falhou, usando regras: %s", e)
 
     if existing and existing.generated_by == by and not force:
+        # Texto por regras é barato: mantém o registro do dia, mas com os números atuais.
+        if existing.content != content:
+            existing.content = content
+            db.flush()
         return existing
     b = AdvisorBriefing(store_id=store.id, day=today, content=content, generated_by=by)
     db.add(b)

@@ -195,7 +195,8 @@ def advisor_status(ctx: Ctx = Depends(MANAGER)):
 def get_briefing(force: bool = False, ctx: Ctx = Depends(MANAGER)):
     b = ai.briefing(ctx.db, ctx.store, force=force)
     ctx.db.commit()
-    return {"day": b.day, "content": b.content, "generated_by": b.generated_by, "created_at": b.created_at}
+    return {"day": b.day, "content": b.content, "generated_by": b.generated_by, "created_at": b.created_at,
+            "summary": ai.briefing_summary(ctx.db, ctx.store)}
 
 
 @router.get("/advisor/conversations")

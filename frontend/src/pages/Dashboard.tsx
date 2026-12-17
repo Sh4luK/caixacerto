@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpRight, Sparkles } from "lucide-react";
-import { useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import BriefingCard from "../components/BriefingCard";
 import { RevenueProfitChart } from "../components/charts";
 import InsightCard from "../components/InsightCard";
 import { Card, LeafPanel, Spinner } from "../components/ui";
@@ -27,11 +26,6 @@ function delta(cur: string | number, prev: string | number) {
 export default function Dashboard() {
   const { user, can } = useAuth();
   const dash = useQuery({ queryKey: ["dashboard"], queryFn: () => get<Dash>("/dashboard"), refetchInterval: 60_000 });
-  const briefing = useQuery({
-    queryKey: ["briefing"], queryFn: () => get<{ content: string; generated_by: string }>("/advisor/briefing"),
-    enabled: can("assessora"), staleTime: 5 * 60_000,
-  });
-  const [briefOpen, setBriefOpen] = useState(false);
   if (dash.isLoading || !dash.data) return <Spinner />;
   const { today, same_day_last_week: lw, month, insights } = dash.data;
   const dRev = delta(today.revenue, lw.revenue);
@@ -59,36 +53,24 @@ export default function Dashboard() {
       </LeafPanel>
 
       {can("assessora") && insights && (
-        <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 lg:grid-cols-5">
           <div className="order-2 min-w-0 lg:order-1 lg:col-span-3">
-            <Card title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-700" /> Briefing da Assessora</span>}
-              actions={<Link to="/assessora" className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink hover:underline">Abrir Assessora <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink text-white"><ArrowRight className="h-4 w-4" /></span></Link>}>
-              {briefing.isLoading ? <Spinner /> : (
-                <>
-                  <div className={`relative ${briefOpen ? "" : "max-h-48 overflow-hidden lg:max-h-none"}`}>
-                    <div className="prose-assessora text-sm leading-relaxed text-slate-700"><ReactMarkdown>{briefing.data?.content ?? ""}</ReactMarkdown></div>
-                    {!briefOpen && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-white to-transparent lg:hidden" />}
-                  </div>
-                  <button type="button" onClick={() => setBriefOpen(!briefOpen)} aria-expanded={briefOpen}
-                    className="press mt-2 min-h-[44px] text-sm font-medium text-brand-700 underline-offset-2 hover:underline lg:hidden">
-                    {briefOpen ? "Mostrar menos" : "Ler briefing completo"}
-                  </button>
-                </>
-              )}
-              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-canvas p-3 text-center">
-                <div><div className="font-display text-xl font-bold tabular-nums">{insights.total}</div><div className="text-xs text-slate-600">recomendações abertas</div></div>
-                <div><div className="font-display text-xl font-bold tabular-nums text-red-600">{insights.alta}</div><div className="text-xs text-slate-600">urgentes</div></div>
-                <div><div className="font-display text-xl font-bold tabular-nums">{brl(insights.impact)}</div><div className="text-xs text-slate-600">valor em jogo</div></div>
-              </div>
-            </Card>
+            <BriefingCard variant="dashboard" />
             {dash.data.last_30 && (
-              <Card title="Últimos 30 dias" className="mt-6">
+              <Card title="Últimos 30 dias" className="mt-5 sm:mt-6">
                 <RevenueProfitChart data={dash.data.last_30} />
               </Card>
             )}
           </div>
           <div className="order-1 min-w-0 space-y-3 lg:order-2 lg:col-span-2">
-            <h2 className="display text-3xl sm:text-4xl">Prioridades agora</h2>
+            <div className="flex items-end justify-between gap-3">
+              <h2 className="display text-2xl sm:text-3xl">Prioridades agora</h2>
+              {insights.total > insights.top.length && (
+                <Link to="/assessora" className="flex min-h-[44px] items-center gap-1 whitespace-nowrap text-sm font-medium text-ink hover:underline">
+                  Ver todas ({insights.total}) <ArrowRight aria-hidden className="h-4 w-4" />
+                </Link>
+              )}
+            </div>
             {insights.top.length === 0 && <p className="text-sm text-slate-600">Nada urgente. Operação sob controle.</p>}
             {insights.top.map((i) => <InsightCard key={i.id} insight={i} compact />)}
           </div>

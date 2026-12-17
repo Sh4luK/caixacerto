@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, MessageSquarePlus, RefreshCw, Send, Sparkles, Trash2, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import BriefingCard from "../components/BriefingCard";
 import InsightCard from "../components/InsightCard";
-import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs } from "../components/ui";
+import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs, severityLabel } from "../components/ui";
 import { del, get, post } from "../lib/api";
 import { brl } from "../lib/format";
 import type { Insight } from "../lib/types";
@@ -90,32 +91,40 @@ function Chat() {
           ))}
         </div>
       </aside>
-      <div className="flex min-h-[50vh] min-w-0 flex-col rounded-3xl bg-white lg:col-span-3 lg:min-h-[60vh]">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex min-h-[50vh] min-w-0 flex-col lg:col-span-3 lg:min-h-[60vh]">
+        <div className="flex-1 space-y-4 overflow-y-auto">
           {msgs.length === 0 && (
-            <div className="py-6 text-center">
+            <div className="rounded-3xl bg-white p-5 text-center">
               <Bot className="mx-auto mb-2 h-8 w-8 text-brand-700" />
-              <p className="mb-4 text-sm text-slate-600">Pergunte sobre vendas, margens, estoque, fiado ou equipe. A Assessora consulta os dados reais da loja antes de responder.</p>
+              <p className="mx-auto mb-4 max-w-md text-sm text-slate-600">Pergunte sobre vendas, margens, estoque, fiado ou equipe. A Assessora consulta os dados reais da loja antes de responder.</p>
               <div className="flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => <button key={s} onClick={() => submit(s)} className="chip">{s}</button>)}
+                {SUGGESTIONS.map((s) => <button key={s} onClick={() => submit(s)} className="chip press min-h-[44px] !whitespace-normal text-left">{s}</button>)}
               </div>
             </div>
           )}
-          {msgs.map((m, i) => (
-            <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-              <div className={m.role === "user" ? "max-w-[85%] rounded-3xl rounded-br-md bg-ink px-4 py-2.5 text-sm text-white" : "max-w-[92%] rounded-3xl rounded-bl-md bg-canvas px-4 py-3 text-sm text-slate-800"}>
-                {m.role === "assistant" && !!m.tools?.length && (
-                  <div className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
-                    <Wrench className="h-3 w-3" /> consultou: {[...new Set(m.tools)].map((t) => TOOL_LABEL[t] ?? t).join(", ")}
-                  </div>
-                )}
-                {m.role === "assistant" ? <div className="prose-assessora leading-relaxed"><ReactMarkdown>{m.text}</ReactMarkdown></div> : m.text}
-              </div>
+          {msgs.map((m, i) => m.role === "user" ? (
+            <div key={i} className="flex justify-end">
+              <div className="max-w-[85%] rounded-3xl rounded-br-md bg-ink px-4 py-2.5 text-sm text-white">{m.text}</div>
             </div>
+          ) : (
+            <article key={i} className="w-full rounded-3xl bg-white p-4 sm:p-5">
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-500">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-800"><Sparkles className="h-3.5 w-3.5" /></span>
+                Assessora
+              </div>
+              <div className="prose-assessora"><ReactMarkdown>{m.text}</ReactMarkdown></div>
+              {!!m.tools?.length && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/5 pt-3">
+                  <Wrench className="h-3 w-3 text-slate-500" aria-label="Consultou" />
+                  {[...new Set(m.tools)].map((t) => <span key={t} className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-slate-600">{TOOL_LABEL[t] ?? t}</span>)}
+                </div>
+              )}
+            </article>
           ))}
           {send.isPending && <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Analisando os dados da loja…</div>}
           <ErrorBox error={send.error} />
-          <div ref={endRef} className="h-24 scroll-mb-24 lg:hidden" />        </div>
+          <div ref={endRef} className="h-24 scroll-mb-24 lg:hidden" />
+        </div>
         {/* Celular: barra fixa acima da barra de abas; desktop: linha normal no card */}
         <form className="above-tabbar fixed inset-x-3 z-30 lg:static lg:inset-auto lg:z-auto lg:border-t lg:border-slate-100 lg:p-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <div className="lg flex items-center gap-2 rounded-full p-1.5 lg:bg-none lg:p-0 lg:shadow-none lg:backdrop-blur-none lg:before:hidden">
@@ -128,6 +137,11 @@ function Chat() {
   );
 }
 
+type Sev = keyof typeof severityLabel;
+const SEVERITIES: Sev[] = ["alta", "media", "baixa"];
+const SEV_DOT: Record<Sev, string> = { alta: "bg-red-600", media: "bg-amber-500", baixa: "bg-sky-500" };
+const SEV_PLURAL: Record<Sev, string> = { alta: "urgentes", media: "importantes", baixa: "oportunidades" };
+
 const CATS = [["todas", "Todas"], ["estoque", "Estoque"], ["margem", "Margem"], ["fiado", "Fiado"], ["caixa", "Caixa"], ["equipe", "Equipe"], ["vendas", "Vendas"]] as const;
 
 function Recommendations() {
@@ -138,6 +152,12 @@ function Recommendations() {
   const refresh = useMutation({ mutationFn: () => post("/advisor/insights/refresh"), onSuccess: () => qc.invalidateQueries({ queryKey: ["insights"] }) });
   const rows = useMemo(() => (list.data ?? []).filter((i) => cat === "todas" || i.category === cat), [list.data, cat]);
   const total = rows.reduce((s, i) => s + Number(i.impact_value), 0);
+  const groups = useMemo(() => {
+    const g: Record<Sev, Insight[]> = { alta: [], media: [], baixa: [] };
+    rows.forEach((i) => (g[i.severity] ?? g.baixa).push(i));
+    return g;
+  }, [rows]);
+  const counts = { alta: groups.alta.length, media: groups.media.length, baixa: groups.baixa.length };
 
   return (
     <>
@@ -159,11 +179,31 @@ function Recommendations() {
           <Button variant="secondary" onClick={() => refresh.mutate()} loading={refresh.isPending}><RefreshCw className="h-4 w-4" />Reanalisar</Button>
         </div>
       </div>
-      {status === "nova" && rows.length > 0 && <p className="mb-3 text-sm text-slate-600">{rows.length} recomendação(ões), <span className="font-semibold">{brl(total)}</span> em jogo.</p>}
+      {rows.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-slate-700">
+          {SEVERITIES.map((s) => counts[s] > 0 && (
+            <span key={s} className="inline-flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${SEV_DOT[s]}`} aria-hidden />
+              <span className="font-semibold tabular-nums">{counts[s]}</span> {SEV_PLURAL[s]}
+            </span>
+          ))}
+          {status === "nova" && <span className="text-slate-600 sm:ml-auto"><span className="font-semibold tabular-nums text-ink">{brl(total)}</span> em jogo</span>}
+        </div>
+      )}
       {list.isLoading ? <Spinner /> : rows.length === 0 ? <Empty>Nenhuma recomendação nesta categoria.</Empty> : (
-        <div className="grid gap-3 xl:grid-cols-2">
-          {rows.map((i) => status === "nova" ? <InsightCard key={i.id} insight={i} /> : (
-            <div key={i.id} className="rounded-3xl bg-white p-5 text-sm"><div className="font-display text-base font-semibold">{i.title}</div><div className="mt-1 text-slate-500">{i.description}</div></div>
+        <div className="space-y-7">
+          {SEVERITIES.map((s) => groups[s].length > 0 && (
+            <section key={s} aria-label={severityLabel[s]}>
+              <h2 className="mb-3 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">
+                <span className={`h-2 w-2 rounded-full ${SEV_DOT[s]}`} aria-hidden />
+                {severityLabel[s]} <span className="font-medium text-slate-500">{groups[s].length}</span>
+              </h2>
+              <div className="grid gap-4 xl:grid-cols-2">
+                {groups[s].map((i) => status === "nova" ? <InsightCard key={i.id} insight={i} /> : (
+                  <div key={i.id} className="rounded-3xl bg-white p-5 text-sm"><div className="font-display text-base font-semibold">{i.title}</div><div className="mt-1 text-slate-500">{i.description}</div></div>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -173,23 +213,11 @@ function Recommendations() {
 
 export default function Assessora() {
   const [tab, setTab] = useState<"recs" | "chat">("recs");
-  const qc = useQueryClient();
-  const briefing = useQuery({ queryKey: ["briefing"], queryFn: () => get<{ content: string; generated_by: string; created_at: string }>("/advisor/briefing") });
-  const regen = useMutation({ mutationFn: () => get("/advisor/briefing?force=true"), onSuccess: () => qc.invalidateQueries({ queryKey: ["briefing"] }) });
   return (
     <>
-      <PageHeader title="Assessora" subtitle="O Caixa Certo registra a operação. A Assessora interpreta os dados, identifica oportunidades e recomenda decisões." />
-      <Card tone="dark" className="mb-6 text-white"
-        title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-700" /> Briefing do dia</span>}
-        actions={<Button variant="light" size="sm" className="min-h-[44px]" onClick={() => regen.mutate()} loading={regen.isPending}><RefreshCw className="h-3.5 w-3.5" />Gerar novamente</Button>}>
-        {briefing.isLoading ? <Spinner /> : (
-          <>
-            <div className="prose-assessora text-sm leading-relaxed text-white/90 [&_strong]:text-white"><ReactMarkdown>{briefing.data?.content ?? ""}</ReactMarkdown></div>
-            <div className="mt-3 text-[11px] text-white/60">{briefing.data?.generated_by === "ia" ? "Gerado pela IA a partir dos dados da loja" : "Resumo automático (IA não configurada)"}</div>
-          </>
-        )}
-      </Card>
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "recs", label: "Recomendações" }, { id: "chat", label: "Conversar com a Assessora" }]} />
+      <PageHeader title="Assessora" subtitle="Interpreta os dados da loja e recomenda decisões." />
+      <div className="mb-6"><BriefingCard variant="full" /></div>
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "recs", label: "Recomendações" }, { id: "chat", label: "Conversar" }]} />
       {tab === "recs" ? <Recommendations /> : <Chat />}
     </>
   );
