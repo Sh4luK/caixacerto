@@ -1,0 +1,4 @@
+# Força LF: scripts e configs rodam em containers Linux
+* text=auto eol=lf
+*.png binary
+*.ico binary

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Lightbulb, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { post } from "../lib/api";
 import { brl, whatsappLink } from "../lib/format";
 import type { Insight } from "../lib/types";
-import { Badge, Button, severityLabel, severityTone } from "./ui";
+import Evidence from "./Evidence";
+import { Button, severityLabel } from "./ui";
 
 const ACTION_LABEL: Record<string, string> = {
   create_purchase: "Gerar pedido de compra",
@@ -62,54 +63,98 @@ export default function InsightCard({ insight, compact }: { insight: Insight; co
     onError: (e: Error) => setMsg(e.message),
   });
   const a = insight.action;
-  const Icon = insight.severity === "alta" ? AlertTriangle : Lightbulb;
+  const isPurchase = a?.type === "create_purchase";
+  const detail = actionDetail(a);
+  const hasImpact = Number(insight.impact_value) > 0;
+  const dot = insight.severity === "alta" ? "bg-red-600" : insight.severity === "media" ? "bg-amber-500" : "bg-sky-500";
+  const items: any[] = isPurchase ? (insight.evidence?.itens ?? []) : [];
+  const showDesc = !compact || open;
 
   return (
-    <article className={clsx("rounded-xl border bg-white p-4 shadow-sm",
-      insight.severity === "alta" ? "border-red-200" : insight.severity === "media" ? "border-amber-200" : "border-slate-200")}>
-      <div className="flex items-start gap-3">
-        <Icon className={clsx("mt-0.5 h-5 w-5 shrink-0", insight.severity === "alta" ? "text-red-600" : insight.severity === "media" ? "text-amber-600" : "text-sky-600")} aria-hidden />
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-1.5">
-            <Badge tone={severityTone[insight.severity]}>{severityLabel[insight.severity]}</Badge>
-            <Badge>{CATEGORY_LABEL[insight.category] ?? insight.category}</Badge>
+    <article className="rounded-3xl bg-white p-4 sm:p-5">
+      <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+        <span className={clsx("h-2 w-2 shrink-0 rounded-full", dot)} aria-hidden />
+        <span>{severityLabel[insight.severity]}</span>
+        <span aria-hidden>·</span>
+        <span className="truncate">{CATEGORY_LABEL[insight.category] ?? insight.category}</span>
+      </div>
+
+      <div className={clsx("mt-1.5 flex flex-col gap-1", !compact && "sm:flex-row sm:items-start sm:justify-between sm:gap-6")}>
+        <h3 className="min-w-0 font-display text-lg font-semibold leading-tight tracking-tight text-ink">{insight.title}</h3>
+        {hasImpact && (
+          <div className={clsx("shrink-0", !compact && "sm:text-right")}>
+            <span className="font-display text-xl font-bold tabular-nums tracking-tight text-ink">{brl(insight.impact_value)}</span>
+            {insight.impact_label && <span className="ml-1.5 text-xs text-slate-500">{insight.impact_label}</span>}
           </div>
-          <h3 className="font-medium leading-snug text-slate-900">{insight.title}</h3>
-          {Number(insight.impact_value) > 0 && (
-            <div className="mt-0.5 text-sm text-slate-600">
-              <span className="font-semibold tabular-nums text-slate-900">{brl(insight.impact_value)}</span> {insight.impact_label}
+        )}
+      </div>
+
+      {showDesc && <p className="mt-2 text-sm leading-relaxed text-slate-600">{insight.description}</p>}
+
+      <div className="mt-3 flex items-center gap-1">
+        {a && ACTION_LABEL[a.type] && (
+          <Button onClick={() => apply.mutate()} loading={apply.isPending} className="min-w-0 flex-1 px-4 sm:flex-none">
+            <Check className="h-4 w-4 shrink-0" /><span className="truncate">{ACTION_LABEL[a.type]}</span>
+          </Button>
+        )}
+        {!a && (
+          <Button variant="secondary" className="min-w-0 flex-1 px-4 sm:flex-none" onClick={() => dismiss.mutate(true)} loading={dismiss.isPending}>
+            <span className="truncate">Marcar como resolvida</span>
+          </Button>
+        )}
+        <button type="button" onClick={() => dismiss.mutate(false)} disabled={dismiss.isPending} aria-label="Descartar por 7 dias" title="Descartar por 7 dias"
+          className="press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-ink/5 hover:text-ink disabled:opacity-50">
+          <X className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+          className="press ml-auto inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-medium text-slate-600 transition hover:bg-ink/5 hover:text-ink sm:ml-1">
+          {open ? "Menos" : "Detalhes"}
+          <ChevronDown className={clsx("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+        </button>
+      </div>
+
+      {msg && (
+        <div role="status" className={clsx("mt-2 flex items-center gap-1.5 text-xs font-medium", apply.isError || dismiss.isError ? "text-red-700" : "text-brand-700")}>
+          {!(apply.isError || dismiss.isError) && <Check className="h-3.5 w-3.5" aria-hidden />}{msg.replace(/\.$/, "")}
+        </div>
+      )}
+
+      {open && (
+        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+          {isPurchase && items.length > 0 ? (
+            <div className="overflow-hidden rounded-2xl border border-slate-100">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-500">
+                    <th scope="col" className="px-3 py-2 text-left font-medium">Produto</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Qtd</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">Custo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {items.map((i: any) => (
+                    <tr key={i.product_id}>
+                      <td className="px-3 py-2 font-medium text-ink">
+                        {i.name}
+                        {i.rupture && <span className="ml-1.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700">zerado</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{i.quantity}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{brl(Number(i.quantity) * Number(i.unit_cost))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Evidence evidence={insight.evidence} kind={insight.kind} />
+          )}
+          {detail && (
+            <div className="text-sm text-slate-600">
+              <span className="font-medium text-ink">O que acontece ao aplicar:</span> {detail}
             </div>
           )}
-          {(!compact || open) && <p className="mt-2 text-sm leading-relaxed text-slate-600">{insight.description}</p>}
-          {open && a?.type === "create_purchase" && (
-            <table className="mt-2 w-full text-xs">
-              <thead><tr className="text-slate-500"><th className="text-left">Produto</th><th className="text-right">Qtd</th><th className="text-right">Custo</th></tr></thead>
-              <tbody>
-                {(insight.evidence?.itens ?? []).map((i: any) => (
-                  <tr key={i.product_id}><td>{i.name}{i.rupture && <span className="ml-1 text-red-600">(zerado)</span>}</td><td className="text-right">{i.quantity}</td><td className="text-right">{brl(Number(i.quantity) * Number(i.unit_cost))}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {open && insight.evidence && a?.type !== "create_purchase" && (
-            <pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2 text-[11px] text-slate-600">{JSON.stringify(insight.evidence, null, 1)}</pre>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {a && ACTION_LABEL[a.type] && (
-              <Button onClick={() => apply.mutate()} loading={apply.isPending} className="py-1.5">
-                <Check className="h-4 w-4" />{ACTION_LABEL[a.type]}
-              </Button>
-            )}
-            {!a && <Button variant="secondary" className="py-1.5" onClick={() => dismiss.mutate(true)} loading={dismiss.isPending}>Marcar como resolvida</Button>}
-            <Button variant="ghost" className="py-1.5" onClick={() => dismiss.mutate(false)} title="Descartar por 7 dias"><X className="h-4 w-4" />Descartar</Button>
-            <button className="ml-auto flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800" onClick={() => setOpen(!open)}>
-              {open ? <>Menos <ChevronUp className="h-3.5 w-3.5" /></> : <>Detalhes <ChevronDown className="h-3.5 w-3.5" /></>}
-            </button>
-          </div>
-          {actionDetail(a) && <div className="mt-1 text-xs text-slate-500">{actionDetail(a)}</div>}
-          {msg && <div className="mt-2 text-xs text-slate-600">{msg}</div>}
         </div>
-      </div>
+      )}
     </article>
   );
 }

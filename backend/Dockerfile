@@ -11,7 +11,7 @@ ARG INSTALL_DEV=false
 RUN pip install -r requirements.txt && if [ "$INSTALL_DEV" = "true" ]; then pip install -r requirements-dev.txt; fi
 
 COPY . .
-RUN useradd --system --uid 10001 app && chown -R app /app && chmod +x /app/entrypoint.sh
+RUN useradd --system --uid 10001 app && chown -R app /app && sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 USER app
 
 EXPOSE 8000
