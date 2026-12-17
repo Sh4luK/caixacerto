@@ -124,7 +124,7 @@ def apply_insight(iid: uuid.UUID, ctx: Ctx = Depends(MANAGER)):
             order = create_purchase_order(ctx, PurchaseIn(
                 supplier_id=uuid.UUID(a["supplier_id"]) if a.get("supplier_id") else None,
                 items=[PurchaseItemIn(product_id=uuid.UUID(x["product_id"]), quantity=Decimal(x["quantity"]), unit_cost=Decimal(x["unit_cost"])) for x in a["items"]],
-                note=f"Sugerido pela Assessora: {i.title}",
+                note=f"Sugerido pela AssessorIA: {i.title}",
             ), source="assessora")
         finally:
             ctx.unit = ctx_unit
@@ -157,7 +157,7 @@ def apply_insight(iid: uuid.UUID, ctx: Ctx = Depends(MANAGER)):
         q = min(Decimal(a["quantity"]), max(st.quantity, Decimal("0")))
         if q > 0:
             apply_movement(ctx.db, st, -q, MovementKind.perda, user_id=ctx.user.id, allow_negative=False,
-                           product_name=p.name, note="Vencido (Assessora)", unit_cost=p.cost)
+                           product_name=p.name, note="Vencido (AssessorIA)", unit_cost=p.cost)
         p.expiry_date = None
         result["quantity"] = str(q)
     elif kind == "charge_customer":

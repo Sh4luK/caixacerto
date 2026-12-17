@@ -22,7 +22,7 @@ def refresh_all_insights() -> None:
             try:
                 res = insights.refresh(db, s)
                 db.commit()
-                log.info("Assessora atualizada para %s: %s", s.name, res)
+                log.info("AssessorIA atualizada para %s: %s", s.name, res)
             except Exception:
                 db.rollback()
                 log.exception("Falha ao atualizar recomendações da loja %s", s.id)
@@ -47,7 +47,7 @@ async def lifespan(app: FastAPI):
     stop.set()
 
 
-app = FastAPI(title="Caixa Certo + Assessora", version="1.0.0", lifespan=lifespan, root_path="/api")
+app = FastAPI(title="Caixa Certo + AssessorIA", version="1.0.0", lifespan=lifespan, root_path="/api")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],

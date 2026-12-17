@@ -1,4 +1,4 @@
-"""Motor de diagnóstico da Assessora.
+"""Motor de diagnóstico da AssessorIA.
 
 Regras determinísticas e auditáveis: cada recomendação traz evidência (números usados),
 impacto estimado em R$ e, quando possível, uma ação aplicável com um clique.

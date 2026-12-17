@@ -40,19 +40,19 @@ export default function Compras() {
       {tab === "pedidos" ? (
         <>
         <div className="sm:hidden">
-          {pos.isLoading ? <Spinner /> : !pos.data?.length ? <Empty>Nenhum pedido. A Assessora gera pedidos sugeridos quando detecta risco de ruptura.</Empty> : (
+          {pos.isLoading ? <Spinner /> : !pos.data?.length ? <Empty>Nenhum pedido. A AssessorIA gera pedidos sugeridos quando detecta risco de ruptura.</Empty> : (
             <List>
               {pos.data.map((p) => (
                 <ListItem key={p.id} onClick={() => setSel(p)} title={p.supplier_name ?? "—"}
                   subtitle={`${dt(p.created_at)} · ${p.items.length} ${p.items.length === 1 ? "item" : "itens"}`}
-                  meta={<><Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>{p.source === "assessora" && <Badge tone="blue">Assessora</Badge>}</>}
+                  meta={<><Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>{p.source === "assessora" && <Badge tone="blue">AssessorIA</Badge>}</>}
                   right={<span className="font-semibold tabular-nums">{brl(p.total)}</span>} />
               ))}
             </List>
           )}
         </div>
         <Card padded={false} className="hidden overflow-hidden sm:block">
-          {pos.isLoading ? <Spinner /> : !pos.data?.length ? <Empty>Nenhum pedido. A Assessora gera pedidos sugeridos quando detecta risco de ruptura.</Empty> : (
+          {pos.isLoading ? <Spinner /> : !pos.data?.length ? <Empty>Nenhum pedido. A AssessorIA gera pedidos sugeridos quando detecta risco de ruptura.</Empty> : (
             <Table>
               <thead className="bg-canvas/70"><tr><th className="th">Data</th><th className="th">Fornecedor</th><th className="th">Itens</th><th className="th text-right">Total</th><th className="th">Situação</th><th className="th">Origem</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
@@ -60,7 +60,7 @@ export default function Compras() {
                   <tr key={p.id} className="cursor-pointer hover:bg-canvas" onClick={() => setSel(p)}>
                     <td className="td">{dt(p.created_at)}</td><td className="td font-medium">{p.supplier_name ?? "—"}</td><td className="td">{p.items.length}</td>
                     <td className="td text-right tabular-nums">{brl(p.total)}</td><td className="td"><Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge></td>
-                    <td className="td">{p.source === "assessora" ? <Badge tone="blue">Assessora</Badge> : "manual"}</td>
+                    <td className="td">{p.source === "assessora" ? <Badge tone="blue">AssessorIA</Badge> : "manual"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -143,7 +143,7 @@ export default function Compras() {
               <Field label="Telefone (WhatsApp)"><input className="input" type="tel" inputMode="tel" autoComplete="off" value={sup.phone ?? ""} onChange={(e) => setSup({ ...sup, phone: e.target.value })} /></Field>
               <Field label="E-mail"><input className="input" type="email" inputMode="email" autoComplete="off" value={sup.email ?? ""} onChange={(e) => setSup({ ...sup, email: e.target.value })} /></Field>
               <Field label="Categoria"><input className="input" value={sup.category ?? ""} onChange={(e) => setSup({ ...sup, category: e.target.value })} /></Field>
-              <Field label="Prazo de entrega (dias)" hint="Usado pela Assessora para calcular reposição."><input className="input" type="number" inputMode="numeric" min={0} max={90} value={sup.lead_time_days ?? 3} onChange={(e) => setSup({ ...sup, lead_time_days: Number(e.target.value) })} /></Field>
+              <Field label="Prazo de entrega (dias)" hint="Usado pela AssessorIA para calcular reposição."><input className="input" type="number" inputMode="numeric" min={0} max={90} value={sup.lead_time_days ?? 3} onChange={(e) => setSup({ ...sup, lead_time_days: Number(e.target.value) })} /></Field>
             </div>
             <ErrorBox error={saveSup.error} />
           </div>

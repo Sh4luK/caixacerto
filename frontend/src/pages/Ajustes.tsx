@@ -47,7 +47,7 @@ export default function Ajustes() {
               <div className="sm:col-span-2"><Field label="Endereço"><input className="input" autoComplete="street-address" value={s.address ?? ""} onChange={set("address")} /></Field></div>
               <Field label="Chave Pix"><input className="input" autoComplete="off" autoCapitalize="none" value={s.pix_key ?? ""} onChange={set("pix_key")} /></Field>
               <Field label="Fuso horário"><input className="input" autoComplete="off" autoCapitalize="none" value={s.timezone} onChange={set("timezone")} /></Field>
-              <Field label="Margem-alvo (%)" hint="Referência da Assessora para preços e margens."><input className="input" inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} /></Field>
+              <Field label="Margem-alvo (%)" hint="Referência da AssessorIA para preços e margens."><input className="input" inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} /></Field>
               <label className="flex min-h-[44px] items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5 accent-brand-800" checked={s.allow_negative_stock} onChange={(e) => setS({ ...s, allow_negative_stock: e.target.checked })} />Permitir vender sem estoque</label>
               {s.allow_negative_stock && <p className="text-xs text-amber-700 sm:col-span-2">Estoque negativo mascara furos de cadastro e de recebimento. Use só durante a implantação.</p>}
               <div className="sm:col-span-2"><ErrorBox error={saveStore.error} /></div>

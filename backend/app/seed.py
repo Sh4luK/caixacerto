@@ -1,6 +1,6 @@
 """Dados de demonstração: 90 dias de operação de um mercado de bairro.
 
-Inclui situações reais para a Assessora diagnosticar: rupturas, produto parado, item vendido com
+Inclui situações reais para a AssessorIA diagnosticar: rupturas, produto parado, item vendido com
 prejuízo, margem baixa, validade próxima, fiado atrasado, diferença de caixa recorrente,
 operador com desconto/cancelamento acima da média e produtos em queda.
 

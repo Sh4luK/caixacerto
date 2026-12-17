@@ -99,7 +99,7 @@
   .chip { @apply inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-full border border-ink/15 bg-transparent px-4 py-1.5 text-xs font-medium text-ink transition hover:border-ink/40; }
   .chip-active { @apply border-ink bg-ink text-white hover:border-ink; }
 
-  /* Texto da Assessora (markdown da IA): leitura escaneável, não parede de texto */
+  /* Texto da AssessorIA (markdown da IA): leitura escaneável, não parede de texto */
   .prose-assessora { @apply text-[15px] leading-relaxed text-slate-700 sm:text-sm; }
   .prose-assessora > * + * { @apply mt-3; }
   .prose-assessora p { @apply max-w-prose; }

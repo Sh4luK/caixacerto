@@ -36,12 +36,12 @@ export default function Login({ mode }: { mode: "login" | "signup" }) {
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-extrabold text-ink">CC</span>
           Caixa Certo
-          <span className="ml-auto text-xs font-normal text-white/80 sm:hidden">Gestão + Assessora de decisões</span>
+          <span className="ml-auto text-xs font-normal text-white/80 sm:hidden">Gestão + AssessorIA de decisões</span>
         </div>
         <div className="mt-10 hidden sm:block">
           <h1 className="display text-6xl sm:text-8xl lg:text-9xl">Caixa<br />Certo</h1>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
-            <p className="max-w-xs text-sm leading-snug text-white/80">Gestão do mercado + Assessora de decisões</p>
+            <p className="max-w-xs text-sm leading-snug text-white/80">Gestão do mercado + AssessorIA de decisões</p>
             <div className="glass px-5 py-3">
               <div className="font-display text-2xl font-bold leading-none">PDV + IA</div>
               <div className="mt-1 text-xs text-white/70">vendas, caixa e estoque</div>
