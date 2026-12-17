@@ -1,7 +1,7 @@
-# Caixa Certo + Assessora
+# Caixa Certo + AssessorIA
 
 O **Caixa Certo** registra e organiza a operação do mercado (PDV, caixa por turno, estoque por unidade, fiado, compras, transferências).
-A **Assessora** interpreta esses dados, identifica oportunidades e recomenda decisões — cada recomendação vem com impacto em R$ e uma ação que pode ser aplicada com um clique (repor, ajustar preço, criar promoção, cobrar fiado, registrar perda).
+A **AssessorIA** interpreta esses dados, identifica oportunidades e recomenda decisões — cada recomendação vem com impacto em R$ e uma ação que pode ser aplicada com um clique (repor, ajustar preço, criar promoção, cobrar fiado, registrar perda).
 
 ## Rodar localmente
 
@@ -31,10 +31,10 @@ docker compose down                     # para (dados ficam no volume pgdata)
 docker compose down -v                  # para e APAGA o banco
 ```
 
-### Assessora com IA (opcional)
+### AssessorIA com IA generativa (opcional)
 
-Sem chave, a Assessora funciona por regras: recomendações, impacto em R$, ações e briefing do dia.
-Com `ANTHROPIC_API_KEY` no `.env`, o briefing passa a ser escrito pela IA e o chat ("Conversar com a Assessora") é liberado.
+Sem chave, a AssessorIA funciona por regras: recomendações, impacto em R$, ações e briefing do dia.
+Com `ANTHROPIC_API_KEY` no `.env`, o briefing passa a ser escrito pela IA e o chat ("Conversar com a AssessorIA") é liberado.
 A IA consulta os dados por ferramentas **somente leitura** (indicadores, produtos, vendas, estoque, fiado, fechamentos, simulação de preço); não altera nada sozinha.
 
 ```bash
@@ -52,7 +52,7 @@ INSTALL_DEV=true docker compose build backend
 docker compose run --rm -e TEST_DATABASE_URL=postgresql+psycopg://caixacerto:SENHA@db:5432/caixacerto_test backend pytest -q
 ```
 
-Use o mesmo usuário/senha do `.env`; o banco `caixacerto_test` é criado e recriado pelos testes. Cobrem: concorrência de estoque (8 vendas simultâneas sobre 5 unidades), idempotência, troco, caixa (diferença, limite de sangria), cancelamento com estorno, limite e baixa FIFO do fiado, permissões, bloqueio de PIN, isolamento entre lojas, custo médio, e as recomendações da Assessora.
+Use o mesmo usuário/senha do `.env`; o banco `caixacerto_test` é criado e recriado pelos testes. Cobrem: concorrência de estoque (8 vendas simultâneas sobre 5 unidades), idempotência, troco, caixa (diferença, limite de sangria), cancelamento com estorno, limite e baixa FIFO do fiado, permissões, bloqueio de PIN, isolamento entre lojas, custo médio, e as recomendações da AssessorIA.
 
 ## Desenvolvimento sem Docker
 
@@ -93,4 +93,4 @@ Decisões que corrigem falhas do sistema original documentado:
 - **Modo offline**: o PDV depende da API; sem rede, não vende.
 - **Backup**: faça `pg_dump` do volume `pgdata` (ex.: `docker compose exec db pg_dump -U caixacerto caixacerto > backup.sql`).
 - **Token no `localStorage`**: exposto a XSS. Aceitável em rede local; para internet pública, troque por cookie `HttpOnly` + CSRF e sirva com HTTPS.
-- **Um único processo uvicorn**: o recálculo periódico da Assessora roda numa thread do processo. Para escalar com vários workers, mova-o para um job separado.
+- **Um único processo uvicorn**: o recálculo periódico da AssessorIA roda numa thread do processo. Para escalar com vários workers, mova-o para um job separado.

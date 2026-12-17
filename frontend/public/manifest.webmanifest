@@ -1,7 +1,7 @@
 {
-  "name": "Caixa Certo + Assessora",
+  "name": "Caixa Certo + AssessorIA",
   "short_name": "Caixa Certo",
-  "description": "PDV, caixa, estoque e fiado do seu mercado, com a Assessora.",
+  "description": "PDV, caixa, estoque e fiado do seu mercado, com a AssessorIA.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

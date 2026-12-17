@@ -429,7 +429,7 @@ class PurchaseItem(Base):
 
 
 class Insight(Base):
-    """Recomendação da Assessora: diagnóstico + impacto estimado + ação aplicável."""
+    """Recomendação da AssessorIA: diagnóstico + impacto estimado + ação aplicável."""
 
     __tablename__ = "insights"
     __table_args__ = (UniqueConstraint("store_id", "fingerprint", name="uq_insight_fp"),)

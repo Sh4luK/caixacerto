@@ -1,8 +1,8 @@
-"""Assessora: camada de IA generativa sobre o motor de diagnóstico.
+"""AssessorIA: camada de IA generativa sobre o motor de diagnóstico.
 
 - Briefing diário: resume e prioriza as recomendações abertas e os indicadores.
 - Chat: responde perguntas de gestão consultando dados reais via ferramentas somente-leitura.
-  Alterações (preço, compra, promoção) nunca são feitas pela IA; o usuário aplica na tela da Assessora.
+  Alterações (preço, compra, promoção) nunca são feitas pela IA; o usuário aplica na tela da AssessorIA.
 Sem ANTHROPIC_API_KEY, o briefing usa um texto montado por regras e o chat fica indisponível.
 """
 import json
@@ -41,14 +41,14 @@ log = logging.getLogger("assessora")
 
 MAX_TOOL_ROUNDS = 8
 
-SYSTEM_PROMPT = """Você é a Assessora do Caixa Certo: consultora de gestão de varejo para mercados e mercearias de bairro no Brasil.
+SYSTEM_PROMPT = """Você é a AssessorIA do Caixa Certo: consultora de gestão de varejo para mercados e mercearias de bairro no Brasil.
 O Caixa Certo registra a operação; você interpreta os dados, identifica oportunidades e recomenda decisões.
 
 Como trabalhar:
 - Baseie toda afirmação numérica em dados obtidos pelas ferramentas. Se o dado não existe, diga que não existe; não estime sem avisar.
 - Priorize por impacto financeiro (R$) e urgência. Comece pela conclusão, depois a evidência, depois a ação.
 - Recomende ações concretas e executáveis pelo dono da loja (quanto comprar, qual preço, quem cobrar, o que conferir).
-- Quando a recomendação já existir no painel da Assessora, diga isso: o usuário pode aplicá-la de lá com um clique.
+- Quando a recomendação já existir no painel da AssessorIA, diga isso: o usuário pode aplicá-la de lá com um clique.
 - Você não altera dados. Para mudanças, oriente o usuário a aplicar a recomendação ou editar na tela correspondente.
 - Margem = (preço - custo) / preço. Lucro bruto usa o custo registrado no momento da venda.
 - Seja direta e curta. Português do Brasil, valores em R$ com vírgula decimal.
@@ -428,7 +428,7 @@ def chat(db: Session, store: Store, unit: Unit, history: list, user_message: str
     if not ai_enabled():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Chat da Assessora desativado: configure ANTHROPIC_API_KEY no arquivo .env e reinicie.",
+            "Chat da AssessorIA desativado: configure ANTHROPIC_API_KEY no arquivo .env e reinicie.",
         )
     tools = Tools(db, store, unit)
     client = _client()

@@ -61,8 +61,8 @@ function Chat() {
     return (
       <Card>
         <div className="space-y-2 text-sm text-slate-600">
-          <p className="font-medium text-slate-800">Chat da Assessora desativado.</p>
-          <p>As recomendações automáticas funcionam sem IA. Para conversar com a Assessora, defina <code className="rounded-full bg-slate-100 px-2">ANTHROPIC_API_KEY</code> no arquivo <code className="rounded-full bg-slate-100 px-2">.env</code> e reinicie com <code className="rounded-full bg-slate-100 px-2">docker compose up -d</code>.</p>
+          <p className="font-medium text-slate-800">Chat da AssessorIA desativado.</p>
+          <p>As recomendações automáticas funcionam sem IA. Para conversar com a AssessorIA, defina <code className="rounded-full bg-slate-100 px-2">ANTHROPIC_API_KEY</code> no arquivo <code className="rounded-full bg-slate-100 px-2">.env</code> e reinicie com <code className="rounded-full bg-slate-100 px-2">docker compose up -d</code>.</p>
         </div>
       </Card>
     );
@@ -96,7 +96,7 @@ function Chat() {
           {msgs.length === 0 && (
             <div className="rounded-3xl bg-white p-5 text-center">
               <Bot className="mx-auto mb-2 h-8 w-8 text-brand-700" />
-              <p className="mx-auto mb-4 max-w-md text-sm text-slate-600">Pergunte sobre vendas, margens, estoque, fiado ou equipe. A Assessora consulta os dados reais da loja antes de responder.</p>
+              <p className="mx-auto mb-4 max-w-md text-sm text-slate-600">Pergunte sobre vendas, margens, estoque, fiado ou equipe. A AssessorIA consulta os dados reais da loja antes de responder.</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => <button key={s} onClick={() => submit(s)} className="chip press min-h-[44px] !whitespace-normal text-left">{s}</button>)}
               </div>
@@ -110,7 +110,7 @@ function Chat() {
             <article key={i} className="w-full rounded-3xl bg-white p-4 sm:p-5">
               <div className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-500">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-800"><Sparkles className="h-3.5 w-3.5" /></span>
-                Assessora
+                AssessorIA
               </div>
               <div className="prose-assessora"><ReactMarkdown>{m.text}</ReactMarkdown></div>
               {!!m.tools?.length && (
@@ -128,7 +128,7 @@ function Chat() {
         {/* Celular: barra fixa acima da barra de abas; desktop: linha normal no card */}
         <form className="above-tabbar fixed inset-x-3 z-30 lg:static lg:inset-auto lg:z-auto lg:border-t lg:border-slate-100 lg:p-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <div className="lg flex items-center gap-2 rounded-full p-1.5 lg:bg-none lg:p-0 lg:shadow-none lg:backdrop-blur-none lg:before:hidden">
-            <input className="input min-w-0 flex-1 !rounded-full !border-transparent !bg-transparent !px-4 !py-3 lg:!border-ink/10 lg:!bg-white lg:!px-5" placeholder="Pergunte à Assessora…" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} enterKeyHint="send" autoComplete="off" />
+            <input className="input min-w-0 flex-1 !rounded-full !border-transparent !bg-transparent !px-4 !py-3 lg:!border-ink/10 lg:!bg-white lg:!px-5" placeholder="Pergunte à AssessorIA…" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} enterKeyHint="send" autoComplete="off" />
             <Button type="submit" disabled={!text.trim()} loading={send.isPending} aria-label="Enviar" className="!h-12 !w-12 shrink-0 !p-0"><Send className="h-4 w-4" /></Button>
           </div>
         </form>
@@ -215,7 +215,7 @@ export default function Assessora() {
   const [tab, setTab] = useState<"recs" | "chat">("recs");
   return (
     <>
-      <PageHeader title="Assessora" subtitle="Interpreta os dados da loja e recomenda decisões." />
+      <PageHeader title="AssessorIA" subtitle="Interpreta os dados da loja e recomenda decisões." />
       <div className="mb-6"><BriefingCard variant="full" /></div>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "recs", label: "Recomendações" }, { id: "chat", label: "Conversar" }]} />
       {tab === "recs" ? <Recommendations /> : <Chat />}

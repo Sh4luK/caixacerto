@@ -11,7 +11,7 @@ import { roleLabel } from "../lib/format";
 type NavItem = { to: string; label: string; short?: string; icon: typeof Home; area: Area };
 const NAV: NavItem[] = [
   { to: "/", label: "Início", icon: Home, area: "dashboard" },
-  { to: "/assessora", label: "Assessora", icon: Sparkles, area: "assessora" },
+  { to: "/assessora", label: "AssessorIA", icon: Sparkles, area: "assessora" },
   { to: "/pdv", label: "Vender", icon: ShoppingCart, area: "pdv" },
   { to: "/caixa", label: "Caixa", icon: CircleDollarSign, area: "caixa" },
   { to: "/vendas", label: "Vendas", icon: Receipt, area: "vendas" },

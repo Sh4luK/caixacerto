@@ -34,7 +34,7 @@ export default function BriefingCard({ variant = "dashboard" }: { variant?: "das
   const regen = useMutation({ mutationFn: () => get("/advisor/briefing?force=true"), onSuccess: () => qc.invalidateQueries({ queryKey: ["briefing"] }) });
 
   const title = (
-    <span className="flex items-center gap-2"><Sparkles className={clsx("h-4 w-4", full ? "text-brand-200" : "text-brand-700")} />{full ? "Briefing do dia" : "Briefing da Assessora"}</span>
+    <span className="flex items-center gap-2"><Sparkles className={clsx("h-4 w-4", full ? "text-brand-200" : "text-brand-700")} />{full ? "Briefing do dia" : "Briefing da AssessorIA"}</span>
   );
   const actions = full ? (
     <Button variant="light" size="sm" className="min-h-[44px]" onClick={() => regen.mutate()} loading={regen.isPending}>
@@ -83,7 +83,7 @@ export default function BriefingCard({ variant = "dashboard" }: { variant?: "das
               </p>
               {!full && (
                 <Link to="/assessora" className="flex min-h-[44px] items-center gap-2 text-sm font-medium text-ink hover:underline">
-                  Abrir Assessora
+                  Abrir AssessorIA
                   <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink text-white"><ArrowRight className="h-4 w-4" /></span>
                 </Link>
               )}
