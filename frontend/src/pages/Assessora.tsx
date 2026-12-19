@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Loader2, MessageSquarePlus, RefreshCw, Send, Sparkles, Trash2, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import BriefingCard from "../components/BriefingCard";
 import InsightCard from "../components/InsightCard";
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs, severityLabel } from "../components/ui";
@@ -92,6 +93,11 @@ function Chat() {
         </div>
       </aside>
       <div className="flex min-h-[50vh] min-w-0 flex-col lg:col-span-3 lg:min-h-[60vh]">
+        {status.data?.model === "fake" && (
+          <p className="mb-3 rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <strong>Modo de teste:</strong> respostas simuladas a partir dos dados da loja, sem IA e sem custo.
+          </p>
+        )}
         <div className="flex-1 space-y-4 overflow-y-auto">
           {msgs.length === 0 && (
             <div className="rounded-3xl bg-white p-5 text-center">
@@ -112,7 +118,7 @@ function Chat() {
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-800"><Sparkles className="h-3.5 w-3.5" /></span>
                 AssessorIA
               </div>
-              <div className="prose-assessora"><ReactMarkdown>{m.text}</ReactMarkdown></div>
+              <div className="prose-assessora"><ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown></div>
               {!!m.tools?.length && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/5 pt-3">
                   <Wrench className="h-3 w-3 text-slate-500" aria-label="Consultou" />

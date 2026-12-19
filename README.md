@@ -35,6 +35,7 @@ docker compose down -v                  # para e APAGA o banco
 
 Sem chave, a AssessorIA funciona por regras: recomendações, impacto em R$, ações e briefing do dia.
 Com `ANTHROPIC_API_KEY` no `.env`, o briefing passa a ser escrito pela IA e o chat ("Conversar com a AssessorIA") é liberado.
+Para testar sem chave e sem custo, defina `ADVISOR_MODEL=fake`: o chat e o briefing passam a usar respostas simuladas, montadas a partir dos dados reais da loja (sem IA). Serve para testar telas e fluxo, não a qualidade das respostas.
 A IA consulta os dados por ferramentas **somente leitura** (indicadores, produtos, vendas, estoque, fiado, fechamentos, simulação de preço); não altera nada sozinha.
 
 ```bash
