@@ -4,6 +4,7 @@
 - Chat: responde perguntas de gestão consultando dados reais via ferramentas somente-leitura.
   Alterações (preço, compra, promoção) nunca são feitas pela IA; o usuário aplica na tela da AssessorIA.
 Sem ANTHROPIC_API_KEY, o briefing usa um texto montado por regras e o chat fica indisponível.
+Com ADVISOR_MODEL=fake, usa a IA simulada de fake_ai (testes sem chave e sem custo).
 """
 import json
 import logging
@@ -31,7 +32,7 @@ from ..models import (
     Unit,
     User,
 )
-from . import analytics, insights
+from . import analytics, fake_ai, insights
 from .insights import brl
 from .money import money
 from .stock import effective_price, stock_map
@@ -276,15 +277,23 @@ class Tools:
 
 
 # ------------------------------------------------------------------ cliente Claude
+def fake_mode() -> bool:
+    return get_settings().advisor_model.strip().lower() == fake_ai.FAKE_MODEL
+
+
 def ai_enabled() -> bool:
-    return bool(get_settings().anthropic_api_key)
+    return fake_mode() or bool(get_settings().anthropic_api_key)
 
 
-def _client() -> anthropic.Anthropic:
+def _client() -> anthropic.Anthropic | None:
+    if fake_mode():
+        return None
     return anthropic.Anthropic(api_key=get_settings().anthropic_api_key, timeout=120.0)
 
 
-def _create(client: anthropic.Anthropic, **kw):
+def _create(client: anthropic.Anthropic | None, **kw):
+    if fake_mode():
+        return fake_ai.create(**kw)
     s = get_settings()
     extra = {}
     if s.advisor_fallbacks:
@@ -373,7 +382,7 @@ def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
         select(AdvisorBriefing).where(AdvisorBriefing.store_id == store.id, AdvisorBriefing.day == today)
         .order_by(AdvisorBriefing.created_at.desc())
     ).first()
-    if existing and not force and existing.generated_by == "ia":
+    if existing and not force and existing.generated_by == ("simulado" if fake_mode() else "ia"):
         return existing
 
     y = today - timedelta(days=1)
@@ -407,7 +416,7 @@ def briefing(db: Session, store: Store, force: bool = False) -> AdvisorBriefing:
             if resp.stop_reason != "refusal":
                 txt = _text(resp.content)
                 if txt:
-                    content, by = txt, "ia"
+                    content, by = txt, ("simulado" if fake_mode() else "ia")
         except anthropic.APIError as e:
             log.warning("Briefing por IA falhou, usando regras: %s", e)
 

@@ -464,7 +464,7 @@ class AdvisorBriefing(Base):
     unit_id: Mapped[uuid.UUID | None] = fk("units.id", nullable=True, ondelete="CASCADE")
     day: Mapped[date] = mapped_column(Date)
     content: Mapped[str] = mapped_column(Text)
-    generated_by: Mapped[str] = mapped_column(String(20))  # ia | regras
+    generated_by: Mapped[str] = mapped_column(String(20))  # ia | regras | simulado
     created_at: Mapped[datetime] = created_at()
 
 

@@ -66,3 +66,36 @@ def test_briefing_sem_ia_usa_regras_e_chat_indisponivel(admin: Api, store_setup)
     assert b["generated_by"] == "regras"
     r = admin.post("/advisor/chat", {"message": "Como estão as vendas?"})
     assert r.status_code == 503
+
+
+def test_ia_simulada_sem_chave(admin: Api, store_setup, monkeypatch):
+    from app.config import get_settings
+
+    assert admin.get("/advisor/status")["ai_enabled"] is False
+    assert admin.post("/advisor/chat", {"message": "oi"}).status_code == 503
+
+    monkeypatch.setattr(get_settings(), "advisor_model", "fake")
+    assert admin.get("/advisor/status") == {"ai_enabled": True, "model": "fake"}
+
+    admin.post("/products", {"name": "Café 500g", "cost": "12", "price": "18", "initial_stock": "0", "min_stock": "5"}, expect=201)
+    res = admin.post("/advisor/chat", {"message": "O que está acabando no estoque?"}, expect=200).json()
+    assert "simulada" in res["answer"] and "Alertas de estoque" in res["answer"] and "Café 500g" in res["answer"]
+    last = res["messages"][-1]
+    assert last["role"] == "assistant" and last["tools"] == ["alertas_de_estoque"]
+
+    again = admin.post("/advisor/chat", {"message": "e o fiado?", "conversation_id": res["conversation_id"]}, expect=200).json()
+    assert "Fiado em aberto" in again["answer"] and len(again["messages"]) == 4
+
+    b = admin.get("/advisor/briefing?force=true")
+    assert b["generated_by"] == "simulado" and "simulada" in b["content"]
+
+
+def test_ia_simulada_ignora_contexto_na_escolha_de_ferramentas():
+    from datetime import date as d
+
+    from app.services import fake_ai
+
+    q = "[Contexto: loja Mercado Bom Preço; unidade Centro; hoje 2026-12-17]\n\nComo foram as vendas da semana?"
+    assert [n for n, _ in fake_ai._pick_tools(q, d(2026, 12, 17))] == ["consultar_indicadores"]
+    q2 = "[Contexto: loja X; hoje 2026-12-17]\n\nQuem está devendo fiado?"
+    assert [n for n, _ in fake_ai._pick_tools(q2, d(2026, 12, 17))] == ["fiado_em_aberto"]

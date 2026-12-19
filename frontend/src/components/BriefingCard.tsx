@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { get } from "../lib/api";
@@ -12,7 +13,7 @@ import { Button, Card, Spinner } from "./ui";
 
 export interface BriefingSummaryKpis { revenue: number | string; sales_count: number; gross_profit: number | string; margin_pct: number | string | null; avg_ticket: number | string }
 export interface BriefingData {
-  day: string; content: string; generated_by: "ia" | "regras"; created_at: string;
+  day: string; content: string; generated_by: "ia" | "regras" | "simulado"; created_at: string;
   summary: { yesterday: BriefingSummaryKpis; last_7: BriefingSummaryKpis; prev_7: BriefingSummaryKpis; insights: { total: number; alta: number; impact: number | string } };
 }
 
@@ -60,10 +61,10 @@ export default function BriefingCard({ variant = "dashboard" }: { variant?: "das
       ) : (
         <div className={clsx("space-y-4", full && "sm:space-y-5")}>
           <div>
-            <div className={clsx("prose-assessora", full && "prose-on-dark")}><ReactMarkdown>{d.content}</ReactMarkdown></div>
+            <div className={clsx("prose-assessora", full && "prose-on-dark")}><ReactMarkdown remarkPlugins={[remarkGfm]}>{d.content}</ReactMarkdown></div>
             <span className={clsx("mt-3 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium",
               full ? "bg-white/10 text-white/80" : "bg-ink/5 text-slate-600")}>
-              {d.generated_by === "ia" ? "IA" : "Automático"}
+              {d.generated_by === "ia" ? "IA" : d.generated_by === "simulado" ? "Simulado" : "Automático"}
             </span>
           </div>
 

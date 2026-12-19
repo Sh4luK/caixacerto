@@ -10,6 +10,7 @@ os.environ["DATABASE_URL"] = TEST_URL
 os.environ["INSIGHTS_REFRESH_MINUTES"] = "0"
 os.environ.setdefault("SECRET_KEY", "test-" + "x" * 40)
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["ADVISOR_MODEL"] = "claude-opus-5-5"  # o .env local pode estar em modo de teste (fake)
 
 
 def _ensure_db():
