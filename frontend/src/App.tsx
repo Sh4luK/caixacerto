@@ -10,7 +10,10 @@ import Compras from "./pages/Compras";
 import Dashboard from "./pages/Dashboard";
 import Estoque from "./pages/Estoque";
 import Login from "./pages/Login";
+import Onboarding from "./pages/Onboarding";
 import PDV from "./pages/PDV";
+import Password from "./pages/Password";
+import Pedidos from "./pages/Pedidos";
 import Produtos from "./pages/Produtos";
 import Relatorios from "./pages/Relatorios";
 import Terminal from "./pages/Terminal";
@@ -31,17 +34,22 @@ function Guard({ area, children }: { area: Area; children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { user, loading } = useAuth();
+  const { user, store, loading } = useAuth();
   if (loading) return <Spinner />;
+  const setup = user?.role === "admin" && !!store && !store.onboarded_at;
   return (
     <Routes>
       <Route path="/terminal" element={<Terminal />} />
+      <Route path="/esqueci-senha" element={<Password mode="forgot" />} />
+      <Route path="/redefinir-senha" element={<Password mode="reset" />} />
       {!user ? (
         <>
-          <Route path="/login" element={<Login mode="login" />} />
-          <Route path="/cadastro" element={<Login mode="signup" />} />
+          <Route path="/login" element={<Login key="login" mode="login" />} />
+          <Route path="/cadastro" element={<Login key="signup" mode="signup" />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </>
+      ) : setup ? (
+        <Route path="*" element={<Onboarding />} />
       ) : (
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
@@ -49,6 +57,7 @@ export default function App() {
           <Route path="pdv" element={<Guard area="pdv"><PDV /></Guard>} />
           <Route path="caixa" element={<Guard area="caixa"><Caixa /></Guard>} />
           <Route path="vendas" element={<Guard area="vendas"><Vendas /></Guard>} />
+          <Route path="pedidos" element={<Guard area="pedidos"><Pedidos /></Guard>} />
           <Route path="clientes" element={<Guard area="clientes"><Clientes /></Guard>} />
           <Route path="produtos" element={<Guard area="produtos"><Produtos /></Guard>} />
           <Route path="estoque" element={<Guard area="estoque"><Estoque /></Guard>} />

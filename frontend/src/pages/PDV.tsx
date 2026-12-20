@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Minus, Plus, Printer, ScanBarcode, ShoppingCart, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import BoletoPlanPicker from "../components/BoletoPlanPicker";
+import { BoletoList } from "../components/Boletos";
+import SalePdfButton from "../components/SalePdfButton";
 import { ActionBar, Badge, Button, ErrorBox, Field, Modal } from "../components/ui";
 import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { brl, num, parseNum, paymentLabel } from "../lib/format";
-import type { CashSummary, Customer, PaymentMethod, Product, Sale, Store } from "../lib/types";
-
-interface Line { product: Product; quantity: number; unit_price: number }
+import { clearDraft, draftKey, loadDraft, refreshLines, saveDraft, type Line } from "../lib/saleDraft";
+import type { BoletoPlan, CashSummary, Customer, PaymentMethod, Product, Sale, Store } from "../lib/types";
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const newRef = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
@@ -41,23 +43,43 @@ export function printReceipt(sale: Sale, store: Store | null) {
 }
 
 export default function PDV() {
+  const { user, unit } = useAuth();
+  const key = draftKey(user?.id ?? "", unit?.id ?? "");
+  return <SaleScreen key={key} storageKey={key} />;
+}
+
+function SaleScreen({ storageKey }: { storageKey: string }) {
   const { store } = useAuth();
+  const [draft] = useState(() => loadDraft(storageKey));
   const qc = useQueryClient();
   const [q, setQ] = useState("");
-  const [cart, setCart] = useState<Line[]>([]);
-  const [discount, setDiscount] = useState("");
-  const [customerId, setCustomerId] = useState<string>("");
+  const [cart, setCart] = useState<Line[]>(draft?.cart ?? []);
+  const [discount, setDiscount] = useState(draft?.discount ?? "");
+  const [customerId, setCustomerId] = useState<string>(draft?.customerId ?? "");
   const [payOpen, setPayOpen] = useState(false);
   const [done, setDone] = useState<Sale | null>(null);
-  const [ref, setRef] = useState(newRef);
+  const [ref, setRef] = useState(() => draft?.ref ?? newRef());
   const [cartOpen, setCartOpen] = useState(false);
   const [bumped, setBumped] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(draft?.cart.length ? "Continuando a venda que estava em rascunho." : null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const cash = useQuery({ queryKey: ["cash-current"], queryFn: () => get<{ session: CashSummary | null }>("/cash/current") });
   const products = useQuery({ queryKey: ["products", "pdv"], queryFn: () => get<Product[]>("/products?active=true") });
   const customers = useQuery({ queryKey: ["customers"], queryFn: () => get<Customer[]>("/customers") });
+
+  useEffect(() => saveDraft(storageKey, { cart, discount, customerId, ref }), [storageKey, cart, discount, customerId, ref]);
+  // O rascunho pode ser antigo: acerta preço, estoque e cliente com o cadastro atual.
+  useEffect(() => {
+    if (!products.data) return;
+    const next = refreshLines(cart, products.data);
+    if (next.cart !== cart) setCart(next.cart);
+    if (next.messages.length) setNotice(next.messages.join(" "));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products.data]);
+  useEffect(() => {
+    if (customerId && customers.data && !customers.data.some((c) => c.id === customerId && c.active)) setCustomerId("");
+  }, [customerId, customers.data]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -102,7 +124,7 @@ export default function PDV() {
   const disc = Math.min(parseNum(discount) || 0, subtotal);
   const total = round2(subtotal - disc);
 
-  const reset = () => { setCart([]); setDiscount(""); setCustomerId(""); setRef(newRef()); };
+  const reset = () => { setCart([]); setDiscount(""); setCustomerId(""); setRef(newRef()); setNotice(null); };
 
   if (cash.data && !cash.data.session) {
     return (
@@ -193,10 +215,13 @@ export default function PDV() {
       </div>
 
       <div className="hidden lg:col-span-2 lg:block">
-        <div className="leafy leafy-dim sticky top-16 rounded-4xl">
-          <div className="px-5 pb-2 pt-5 font-display text-lg font-semibold tracking-tight">Carrinho ({cart.length})</div>
-          <div className="max-h-[40vh] divide-y divide-white/10 overflow-y-auto px-1">{cartLines(true)}</div>
-          <div className="space-y-2 p-5 pt-3">
+        <div className="leafy leafy-dim sticky top-16 flex max-h-[calc(100dvh-5rem)] flex-col rounded-4xl">
+          <div className="flex shrink-0 items-baseline justify-between gap-2 px-5 pb-2 pt-5">
+            <span className="font-display text-lg font-semibold tracking-tight">Carrinho ({cart.length})</span>
+            {cart.length > 0 && <span className="text-xs text-white/70">Rascunho salvo</span>}
+          </div>
+          <div className="min-h-[4rem] divide-y divide-white/10 overflow-y-auto px-1">{cartLines(true)}</div>
+          <div className="shrink-0 space-y-2 p-5 pt-3">
             <div className="glass grid grid-cols-2 gap-2 p-3 [&_.input]:rounded-full [&_.label]:text-white/80">
               <Field label="Cliente (opcional)">
                 <select className="input" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
@@ -234,6 +259,7 @@ export default function PDV() {
 
       <Modal open={cartOpen && itemCount > 0} onClose={() => setCartOpen(false)} title={`Carrinho (${itemCount})`}
         footer={<><Button variant="secondary" size="lg" onClick={() => { reset(); setCartOpen(false); }}>Limpar</Button><Button size="lg" onClick={startPay}>Cobrar {brl(total)}</Button></>}>
+        <p className="text-xs text-slate-600">Rascunho salvo: você pode sair e continuar depois.</p>
         <div className="divide-y divide-ink/10">{cartLines(false)}</div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Field label="Cliente (opcional)">
@@ -248,12 +274,14 @@ export default function PDV() {
       </Modal>
 
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} total={total} customer={customers.data?.find((c) => c.id === customerId)}
-        onPaid={async (payments) => {
+        customers={customers.data ?? []} onCustomer={setCustomerId}
+        onPaid={async (payments, boleto_plan) => {
           const sale = await post<Sale>("/sales", {
             client_ref: ref, customer_id: customerId || null, discount: disc.toFixed(2),
             items: cart.map((l) => ({ product_id: l.product.id, quantity: String(l.quantity), unit_price: l.unit_price.toFixed(2) })),
-            payments,
+            payments, boleto_plan,
           });
+          clearDraft(storageKey); // mesmo que a pessoa já tenha saído desta tela
           setPayOpen(false);
           setDone(sale);
           reset();
@@ -263,51 +291,99 @@ export default function PDV() {
         }} />
 
       <Modal open={!!done} onClose={() => setDone(null)} title={`Venda #${done?.number} registrada`}
-        footer={<><Button variant="secondary" onClick={() => done && printReceipt(done, store)}><Printer className="h-4 w-4" />Imprimir recibo</Button><Button onClick={() => { setDone(null); searchRef.current?.focus(); }}>Nova venda</Button></>}>
+        footer={<>{done && <SalePdfButton sale={done} />}<Button variant="secondary" onClick={() => done && printReceipt(done, store)}><Printer className="h-4 w-4" />Imprimir recibo</Button><Button onClick={() => { setDone(null); searchRef.current?.focus(); }}>Nova venda</Button></>}>
         <div className="text-center">
           <div className="display text-5xl tabular-nums">{brl(done?.total)}</div>
           {done && Number(done.change_given) > 0 && <div className="mt-2 text-lg text-brand-800">Troco: <span className="font-semibold">{brl(done.change_given)}</span></div>}
           <div className="mt-2 text-sm text-slate-500">{done?.payments.map((p) => `${paymentLabel[p.method]} ${brl(p.amount)}`).join(" + ")}</div>
         </div>
+        {done && <BoletoList boletos={done.boletos ?? []} onChange={(nb) => setDone({ ...done, boletos: done.boletos.map((x) => (x.id === nb.id ? nb : x)) })} />}
       </Modal>
     </div>
   );
 }
 
-function PaymentModal({ open, onClose, total, customer, onPaid }:
-  { open: boolean; onClose: () => void; total: number; customer?: Customer; onPaid: (p: { method: PaymentMethod; amount: string }[]) => Promise<void> }) {
+function PaymentModal({ open, onClose, total, customer, customers, onCustomer, onPaid }:
+  { open: boolean; onClose: () => void; total: number; customer?: Customer; customers: Customer[]; onCustomer: (id: string) => void; onPaid: (p: { method: PaymentMethod; amount: string }[], plan: BoletoPlan | null) => Promise<void> }) {
   const [pays, setPays] = useState<{ method: PaymentMethod; amount: string }[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("dinheiro");
   const [amount, setAmount] = useState("");
   const paid = round2(pays.reduce((s, p) => s + Number(p.amount), 0));
   const remaining = round2(total - paid);
-  const finish = useMutation({ mutationFn: () => onPaid(pays), onSuccess: () => setPays([]) });
+  const [plan, setPlan] = useState<BoletoPlan | null>(null);
+  const hasBoleto = pays.some((p) => p.method === "boleto");
+  const clear = () => { setPays([]); setPlan(null); setAmount(""); setMethod("dinheiro"); };
+  const close = () => { if (finish.isPending) return; clear(); finish.reset(); onClose(); };
 
+  const value = amount ? parseNum(amount) : remaining;
+  const boletoValue = value > 0 ? value : 0;
+  /** Motivo que impede usar a forma de pagamento com este valor, ou null. */
+  const problem = (m: PaymentMethod, v: number): string | null => {
+    if (!(v > 0)) return "Informe um valor válido.";
+    if ((m === "fiado" || m === "boleto") && !customer) return `Escolha o cliente para vender no ${m}.`;
+    if (m === "boleto" && hasBoleto) return "Só é possível um pagamento em boleto por venda.";
+    if (m === "boleto" && !plan) return "Escolha os prazos do boleto.";
+    if (m !== "dinheiro" && v > remaining + 0.001) return "Só pagamento em dinheiro pode ultrapassar o total (troco).";
+    return null;
+  };
   const addPay = (m = method, raw = amount) => {
     const v = raw ? parseNum(raw) : remaining;
-    if (!(v > 0)) return;
-    if (m === "fiado" && !customer) return alert("Selecione o cliente no carrinho para vender fiado.");
-    if (m !== "dinheiro" && v > remaining + 0.001) return alert("Só pagamento em dinheiro pode ultrapassar o total (troco).");
+    const p = problem(m, v);
+    if (p) return alert(p);
     setPays([...pays, { method: m, amount: v.toFixed(2) }]);
     setAmount("");
   };
 
+  // Finalizar já inclui a forma selecionada; "Adicionar" só é preciso para dividir o pagamento.
+  const pending = remaining > 0.001;
+  const blocked = pending
+    ? problem(method, value) ?? (value < remaining - 0.001 ? `Faltam ${brl(round2(remaining - value))}. Clique em Adicionar e escolha outra forma para o restante.` : null)
+    : pays.length ? null : "Informe o pagamento.";
+  const finish = useMutation({
+    mutationFn: () => {
+      const all = pending ? [...pays, { method, amount: value.toFixed(2) }] : pays;
+      return onPaid(all, all.some((p) => p.method === "boleto") ? plan : null);
+    },
+    onSuccess: clear,
+  });
+
   return (
-    <Modal open={open} onClose={() => { setPays([]); onClose(); }} title="Pagamento"
-      footer={<Button onClick={() => finish.mutate()} disabled={remaining > 0.001 || !pays.length} loading={finish.isPending} size="lg" className="w-full text-base">Finalizar venda</Button>}>
+    <Modal open={open} onClose={close} title="Pagamento"
+      footer={
+        <div className="!w-full space-y-2">
+          <ErrorBox error={finish.error} />
+          {blocked && <p id="pay-blocked" className="text-center text-sm text-slate-600" role="status">{blocked}</p>}
+          <Button onClick={() => finish.mutate()} disabled={!!blocked} aria-describedby={blocked ? "pay-blocked" : undefined} loading={finish.isPending} size="lg" className="w-full text-base">
+            Finalizar venda{pending ? ` · ${paymentLabel[method]}` : ""}
+          </Button>
+        </div>
+      }>
       <div className="mb-4 flex items-end justify-between"><span className="text-sm text-slate-600">Total</span><span className="display text-4xl tabular-nums">{brl(total)}</span></div>
       <div className="mb-3 flex flex-wrap gap-2">
-        {(["dinheiro", "pix", "debito", "credito", "fiado"] as PaymentMethod[]).map((m) => (
+        {(["dinheiro", "pix", "debito", "credito", "fiado", "boleto"] as PaymentMethod[]).map((m) => (
           <button key={m} onClick={() => setMethod(m)} className={clsx("chip press min-h-[48px] flex-1 px-5 text-base", method === m && "chip-active")}>{paymentLabel[m]}</button>
         ))}
       </div>
-      {method === "fiado" && (
-        <div className="mb-2 text-xs text-slate-600">{customer ? `Cliente: ${customer.name} — em aberto ${brl(customer.balance)} de limite ${brl(customer.credit_limit)}` : "Selecione um cliente no carrinho."}</div>
+      {(method === "fiado" || method === "boleto") && (
+        <div className="mb-3">
+          <Field label="Cliente" hint={method === "fiado" && customer ? `Em aberto ${brl(customer.balance)} de limite ${brl(customer.credit_limit)}` : undefined}>
+            <select className="input" value={customer?.id ?? ""} disabled={pays.some((p) => p.method === "fiado" || p.method === "boleto")} onChange={(e) => onCustomer(e.target.value)}>
+              <option value="">Escolha o cliente</option>
+              {customers.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+        </div>
+      )}
+      {method === "boleto" && (
+        <div className="mb-3">
+          {hasBoleto && <div className="mb-2 text-xs text-slate-600">Já há um pagamento em boleto nesta venda.</div>}
+          <BoletoPlanPicker value={plan} onChange={setPlan} total={boletoValue} />
+        </div>
       )}
       <div className="flex gap-2">
         <input className="input min-w-0 rounded-full" inputMode="decimal" enterKeyHint="done" placeholder={remaining > 0 ? `Valor (restante ${brl(remaining)})` : "Valor"} value={amount}
           onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addPay()} autoFocus />
-        <Button variant="secondary" className="shrink-0 !w-auto" onClick={() => addPay()}>Adicionar</Button>
+        <Button variant="secondary" className="shrink-0 !w-auto" onClick={() => addPay()} disabled={!pending}>Adicionar</Button>
       </div>
       {method === "dinheiro" && remaining > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -320,7 +396,7 @@ function PaymentModal({ open, onClose, total, customer, onPaid }:
         {pays.map((p, i) => (
           <li key={i} className="flex items-center justify-between rounded-full bg-white py-0.5 pl-4 pr-4">
             <span>{paymentLabel[p.method]}</span>
-            <span className="flex items-center gap-2 tabular-nums">{brl(p.amount)}<button className="-mr-3 flex h-11 w-11 items-center justify-center" onClick={() => setPays(pays.filter((_, j) => j !== i))} aria-label="Remover pagamento"><Trash2 className="h-4 w-4 text-slate-500" /></button></span>
+            <span className="flex items-center gap-2 tabular-nums">{brl(p.amount)}<button className="-mr-3 flex h-11 w-11 items-center justify-center" onClick={() => { if (p.method === "boleto") setPlan(null); setPays(pays.filter((_, j) => j !== i)); }} aria-label="Remover pagamento"><Trash2 className="h-4 w-4 text-slate-500" /></button></span>
           </li>
         ))}
       </ul>
@@ -328,7 +404,6 @@ function PaymentModal({ open, onClose, total, customer, onPaid }:
         <span>{remaining >= 0 ? "Falta" : "Troco"}</span>
         <span className={clsx("text-lg font-semibold tabular-nums", remaining < 0 && "text-brand-800")}>{brl(Math.abs(remaining))}</span>
       </div>
-      <div className="mt-2"><ErrorBox error={finish.error} /></div>
     </Modal>
   );
 }

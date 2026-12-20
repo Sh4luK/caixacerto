@@ -20,7 +20,17 @@ class Settings(BaseSettings):
     advisor_fallbacks: bool = True
     insights_refresh_minutes: int = 60
 
-    pin_max_failures: int = 5
+    # link da recuperação de senha; sem SMTP_HOST o link só aparece no log do backend
+    app_url: str = "http://localhost:8080"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    reset_minutes: int = 60
+
+    pin_max_failures: int = 5  # erros seguidos no terminal da loja
+    pin_window_failures: int = 20  # erros no período, mesmo com acertos no meio
     pin_lock_minutes: int = 15
 
     @field_validator("secret_key")

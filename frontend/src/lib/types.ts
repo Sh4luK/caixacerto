@@ -3,7 +3,9 @@ export type Money = string;
 
 export interface User { id: string; name: string; email: string | null; role: Role; unit_id: string | null; active: boolean; has_pin: boolean }
 export interface Unit { id: string; name: string; kind: "loja" | "cd"; active: boolean }
-export interface Store { id: string; name: string; doc_type: string; document: string | null; phone: string | null; address: string | null; pix_key: string | null; timezone: string; allow_negative_stock: boolean; target_margin: string }
+export interface Store { id: string; name: string; doc_type: string; document: string | null; phone: string | null; address: string | null; pix_key: string | null; timezone: string; allow_negative_stock: boolean; target_margin: string;
+  legal_name: string | null; segment: string | null; size: string | null; register_count: number | null; tax_regime: string | null;
+  /** nulo = configuração da loja pendente */ onboarded_at: string | null }
 
 export interface Product {
   id: string; name: string; barcode: string | null; sku: string | null; brand: string | null; category: string; measure: string;
@@ -15,13 +17,26 @@ export interface Product {
 export interface Supplier { id: string; name: string; phone: string | null; email: string | null; category: string | null; lead_time_days: number }
 export interface Customer { id: string; name: string; phone: string | null; document: string | null; address: string | null; credit_limit: Money; active: boolean; balance: Money; oldest_open: string | null }
 
-export type PaymentMethod = "dinheiro" | "pix" | "debito" | "credito" | "fiado";
+export type PaymentMethod = "dinheiro" | "pix" | "debito" | "credito" | "fiado" | "boleto";
+export type BoletoPlan = "10_20_30" | "20_25_30";
+export interface Boleto {
+  id: string; sale_id: string; sale_number: number | null; customer_id: string; customer_name: string | null; customer_phone: string | null;
+  installment: number; installments: number; amount: Money; due_date: string; status: "aberto" | "pago" | "cancelado"; overdue: boolean;
+  digitable_line: string | null; file_name: string | null; paid_at: string | null;
+}
+/** Pedido do cliente: vira venda em POST /orders/{id}/sale. */
+export interface Order {
+  id: string; number: number; status: "aberto" | "faturado" | "cancelado"; customer_id: string; customer_name: string | null; user_name: string | null;
+  sale_id: string | null; sale_number: number | null; subtotal: Money; discount: Money; total: Money; boleto_plan: BoletoPlan | null; note: string | null; created_at: string;
+  items: { product_id: string; name: string; quantity: string; unit_price: Money; total: Money }[];
+}
 export interface Sale {
   id: string; number: number; status: "concluida" | "cancelada"; unit_id: string; user_id: string; user_name: string | null;
   customer_id: string | null; customer_name: string | null; subtotal: Money; list_subtotal: Money; discount: Money; total: Money;
   change_given: Money; created_at: string; cancelled_at: string | null; cancel_reason: string | null;
   items: { product_id: string; name: string; quantity: string; list_price: Money; unit_price: Money; total: Money }[];
   payments: { method: PaymentMethod; amount: Money }[];
+  boleto_plan: BoletoPlan | null; boletos: Boleto[];
 }
 
 export interface CashSummary {

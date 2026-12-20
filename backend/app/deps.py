@@ -44,6 +44,8 @@ def current_user(
     user = db.get(User, user_id)
     if not user or not user.active:
         raise _unauthorized()
+    if user.password_changed_at and payload.get("iat", 0) < int(user.password_changed_at.timestamp()):
+        raise _unauthorized("Sua senha mudou. Entre de novo.")
     return user
 
 

@@ -10,8 +10,8 @@ interface AuthState {
   unit: Unit | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  pinLogin: (userId: string, pin: string) => Promise<void>;
-  signup: (data: Record<string, string>) => Promise<void>;
+  pinLogin: (storeId: string, pin: string, unitId: string | null) => Promise<void>;
+  signup: (data: { store_name: string; owner_name: string; email: string; password: string }) => Promise<void>;
   logout: () => void;
   setUnit: (id: string) => void;
   reload: () => Promise<void>;
@@ -19,7 +19,7 @@ interface AuthState {
 }
 
 export type Area =
-  | "dashboard" | "pdv" | "caixa" | "clientes" | "vendas"
+  | "dashboard" | "pdv" | "caixa" | "clientes" | "vendas" | "pedidos"
   | "produtos" | "estoque" | "compras" | "transferencias" | "relatorios" | "assessora" | "ajustes";
 
 const ACCESS: Record<Area, Role[]> = {
@@ -28,6 +28,7 @@ const ACCESS: Record<Area, Role[]> = {
   caixa: ["admin", "gerente", "operador"],
   clientes: ["admin", "gerente", "operador"],
   vendas: ["admin", "gerente", "operador"],
+  pedidos: ["admin", "gerente", "operador"],
   produtos: ["admin", "gerente"],
   estoque: ["admin", "gerente"],
   compras: ["admin", "gerente"],
@@ -88,7 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user, store, units, loading,
     unit: units.find((u) => u.id === unitId) ?? null,
     login: async (email, password) => afterToken((await post<{ access_token: string }>("/auth/login", { email, password })).access_token),
-    pinLogin: async (userId, pin) => afterToken((await post<{ access_token: string }>("/auth/pin", { user_id: userId, pin })).access_token),
+    pinLogin: async (storeId, pin, unitId) => {
+      const { access_token } = await post<{ access_token: string }>("/auth/pin", { store_id: storeId, pin, unit_id: unitId });
+      if (unitId) storage.unit = unitId;
+      await afterToken(access_token);
+    },
     signup: async (data) => afterToken((await post<{ access_token: string }>("/auth/signup", data)).access_token),
     logout,
     setUnit: (id) => { storage.unit = id; setUnitId(id); qc.invalidateQueries(); },

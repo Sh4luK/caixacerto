@@ -21,6 +21,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -64,6 +65,7 @@ class PaymentMethod(str, enum.Enum):
     debito = "debito"
     credito = "credito"
     fiado = "fiado"
+    boleto = "boleto"
 
 
 class SaleStatus(str, enum.Enum):
@@ -96,6 +98,18 @@ class CreditStatus(str, enum.Enum):
     cancelado = "cancelado"
 
 
+class BoletoStatus(str, enum.Enum):
+    aberto = "aberto"
+    pago = "pago"
+    cancelado = "cancelado"
+
+
+class OrderStatus(str, enum.Enum):
+    aberto = "aberto"
+    faturado = "faturado"  # virou venda
+    cancelado = "cancelado"
+
+
 class PurchaseStatus(str, enum.Enum):
     rascunho = "rascunho"
     enviado = "enviado"
@@ -121,12 +135,26 @@ class Store(Base):
     doc_type: Mapped[str] = mapped_column(String(4), default="cpf")  # cpf | cnpj
     document: Mapped[str | None] = mapped_column(String(20))
     phone: Mapped[str | None] = mapped_column(String(30))
-    address: Mapped[str | None] = mapped_column(String(255))
+    address: Mapped[str | None] = mapped_column(String(255))  # linha única usada nos recibos
+    legal_name: Mapped[str | None] = mapped_column(String(160))  # razão social
+    segment: Mapped[str | None] = mapped_column(String(20))
+    cep: Mapped[str | None] = mapped_column(String(9))
+    street: Mapped[str | None] = mapped_column(String(120))
+    street_number: Mapped[str | None] = mapped_column(String(10))
+    complement: Mapped[str | None] = mapped_column(String(60))
+    district: Mapped[str | None] = mapped_column(String(80))
+    city: Mapped[str | None] = mapped_column(String(80))
+    state: Mapped[str | None] = mapped_column(String(2))
+    size: Mapped[str | None] = mapped_column(String(10))  # mei | me | pequena | media
+    register_count: Mapped[int | None] = mapped_column(Integer)
+    tax_regime: Mapped[str | None] = mapped_column(String(20))
+    onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # nulo = configuração pendente
     pix_key: Mapped[str | None] = mapped_column(String(120))
     timezone: Mapped[str] = mapped_column(String(64), default="America/Sao_Paulo")
     allow_negative_stock: Mapped[bool] = mapped_column(Boolean, default=False)
     target_margin: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("30.00"))
     sale_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    order_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = created_at()
 
 
@@ -142,6 +170,7 @@ class Unit(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("store_id", "pin_key", name="uq_user_pin"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     store_id: Mapped[uuid.UUID] = fk("stores.id", ondelete="CASCADE")
     unit_id: Mapped[uuid.UUID | None] = fk("units.id", nullable=True, ondelete="SET NULL")
@@ -149,8 +178,22 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(100))
     pin_hash: Mapped[str | None] = mapped_column(String(100))
+    pin_key: Mapped[str | None] = mapped_column(String(64))  # HMAC do PIN: acha o funcionário e impede PIN repetido
+    document: Mapped[str | None] = mapped_column(String(20))  # CPF do responsável
+    phone: Mapped[str | None] = mapped_column(String(30))
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # derruba sessões anteriores
     role: Mapped[Role] = mapped_column(_enum(Role, "role"))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = created_at()
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id", ondelete="CASCADE")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
 
 
@@ -311,6 +354,7 @@ class Sale(Base):
     total: Mapped[Decimal] = mapped_column(Money)
     cost_total: Mapped[Decimal] = mapped_column(Money)
     change_given: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    boleto_plan: Mapped[str | None] = mapped_column(String(20))  # 10_20_30 | 20_25_30
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True)
     cancel_reason: Mapped[str | None] = mapped_column(String(255))
@@ -321,6 +365,9 @@ class Sale(Base):
     )
     payments: Mapped[list["SalePayment"]] = relationship(
         back_populates="sale", cascade="all, delete-orphan", lazy="selectin"
+    )
+    boletos: Mapped[list["Boleto"]] = relationship(
+        back_populates="sale", cascade="all, delete-orphan", lazy="selectin", order_by="Boleto.installment"
     )
 
 
@@ -347,6 +394,62 @@ class SalePayment(Base):
     amount: Mapped[Decimal] = mapped_column(Money)
 
     sale: Mapped[Sale] = relationship(back_populates="payments")
+
+
+class Boleto(Base):
+    """Parcela em boleto de uma venda. O título é emitido no banco; aqui ficam o vencimento e o arquivo anexado."""
+
+    __tablename__ = "boletos"
+    __table_args__ = (UniqueConstraint("sale_id", "installment", name="uq_boleto_installment"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    store_id: Mapped[uuid.UUID] = fk("stores.id", ondelete="CASCADE")
+    sale_id: Mapped[uuid.UUID] = fk("sales.id", ondelete="CASCADE")
+    customer_id: Mapped[uuid.UUID] = fk("customers.id")
+    installment: Mapped[int] = mapped_column(Integer)
+    installments: Mapped[int] = mapped_column(Integer)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    due_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[BoletoStatus] = mapped_column(_enum(BoletoStatus, "boleto_status"), default=BoletoStatus.aberto)
+    digitable_line: Mapped[str | None] = mapped_column(String(48))
+    file_name: Mapped[str | None] = mapped_column(String(160))
+    file_type: Mapped[str | None] = mapped_column(String(40))
+    file_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paid_by: Mapped[uuid.UUID | None] = fk("users.id", nullable=True, ondelete="SET NULL")
+    created_at: Mapped[datetime] = created_at()
+
+    sale: Mapped[Sale] = relationship(back_populates="boletos")
+
+
+class CustomerOrder(Base):
+    """Pedido do cliente. Não mexe em estoque nem caixa até virar venda."""
+
+    __tablename__ = "customer_orders"
+    __table_args__ = (UniqueConstraint("store_id", "number", name="uq_customer_order_number"),)
+    id: Mapped[uuid.UUID] = uuid_pk()
+    store_id: Mapped[uuid.UUID] = fk("stores.id", ondelete="CASCADE")
+    unit_id: Mapped[uuid.UUID] = fk("units.id")
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    customer_id: Mapped[uuid.UUID] = fk("customers.id")
+    sale_id: Mapped[uuid.UUID | None] = fk("sales.id", nullable=True, ondelete="SET NULL")
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[OrderStatus] = mapped_column(_enum(OrderStatus, "order_status"), default=OrderStatus.aberto)
+    discount: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    boleto_plan: Mapped[str | None] = mapped_column(String(20))  # modalidade combinada com o cliente
+    note: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = created_at()
+
+    items: Mapped[list["CustomerOrderItem"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class CustomerOrderItem(Base):
+    __tablename__ = "customer_order_items"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    order_id: Mapped[uuid.UUID] = fk("customer_orders.id", ondelete="CASCADE")
+    product_id: Mapped[uuid.UUID] = fk("products.id")
+    name: Mapped[str] = mapped_column(String(160))
+    quantity: Mapped[Decimal] = mapped_column(Qty)
+    unit_price: Mapped[Decimal] = mapped_column(Money)
 
 
 class Credit(Base):

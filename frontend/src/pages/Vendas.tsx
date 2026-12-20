@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { useState } from "react";
+import { BoletoList } from "../components/Boletos";
+import SalePdfButton from "../components/SalePdfButton";
 import { Badge, Button, Card, Empty, ErrorBox, Field, List, ListItem, Modal, PageHeader, Spinner, Table } from "../components/ui";
 import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -20,7 +22,7 @@ export default function Vendas() {
   const list = useQuery({ queryKey: ["sales", params], queryFn: () => get<Sale[]>(`/sales?${params}`) });
   const cancel = useMutation({
     mutationFn: () => post<Sale>(`/sales/${sel!.id}/cancel`, { reason }),
-    onSuccess: (s) => { setSel(s); setReason(""); qc.invalidateQueries({ queryKey: ["sales"] }); qc.invalidateQueries({ queryKey: ["cash-current"] }); },
+    onSuccess: (s) => { setSel(s); setReason(""); qc.invalidateQueries({ queryKey: ["sales"] }); qc.invalidateQueries({ queryKey: ["cash-current"] }); qc.invalidateQueries({ queryKey: ["boletos"] }); qc.invalidateQueries({ queryKey: ["orders"] }); },
   });
   const rows = list.data ?? [];
   const total = rows.filter((s) => s.status === "concluida").reduce((a, s) => a + Number(s.total), 0);
@@ -64,7 +66,7 @@ export default function Vendas() {
       </Card>
 
       <Modal open={!!sel} onClose={() => setSel(null)} title={`Venda #${sel?.number}`} wide
-        footer={<Button variant="secondary" onClick={() => sel && printReceipt(sel, store)}><Printer className="h-4 w-4" />Reimprimir</Button>}>
+        footer={<><Button variant="secondary" onClick={() => sel && printReceipt(sel, store)}><Printer className="h-4 w-4" />Reimprimir cupom</Button>{sel && <SalePdfButton key={sel.id} sale={sel} variant="primary" />}</>}>
         {sel && (
           <>
             <div className="mb-3 text-sm text-slate-600">{dt(sel.created_at)} · {sel.user_name}{sel.customer_name && ` · ${sel.customer_name}`}</div>
@@ -90,12 +92,13 @@ export default function Vendas() {
               <div className="display text-3xl">Total {brl(sel.total)}</div>
               <div className="text-slate-500">{sel.payments.map((p) => `${paymentLabel[p.method]} ${brl(p.amount)}`).join(" + ")}{Number(sel.change_given) > 0 && ` · troco ${brl(sel.change_given)}`}</div>
             </div>
+            <BoletoList boletos={sel.boletos ?? []} onChange={(nb) => setSel({ ...sel, boletos: sel.boletos.map((x) => (x.id === nb.id ? nb : x)) })} />
             {sel.status === "cancelada" ? (
               <div className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-800">Cancelada em {dt(sel.cancelled_at)}: {sel.cancel_reason}</div>
             ) : (
               <div className="mt-4 rounded-3xl border border-ink/15 p-4">
                 <div className="mb-2 text-sm font-medium">Cancelar venda</div>
-                <p className="mb-2 text-xs text-slate-500">Devolve os itens ao estoque, estorna o dinheiro do seu caixa aberto e cancela o fiado (se ainda não recebido).</p>
+                <p className="mb-2 text-xs text-slate-500">Devolve os itens ao estoque, estorna o dinheiro do seu caixa aberto, cancela o fiado (se ainda não recebido) e cancela os boletos. Se houver boleto pago, o cancelamento é recusado.</p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input className="input rounded-full" placeholder="Motivo (obrigatório)" value={reason} onChange={(e) => setReason(e.target.value)} />
                   <Button variant="danger" disabled={reason.trim().length < 5} loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button>

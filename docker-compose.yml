@@ -35,6 +35,12 @@ services:
       ADVISOR_MODEL: ${ADVISOR_MODEL:-claude-opus-5-5}
       ADVISOR_EFFORT: ${ADVISOR_EFFORT:-medium}
       ADVISOR_FALLBACKS: ${ADVISOR_FALLBACKS:-true}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       INSIGHTS_REFRESH_MINUTES: ${INSIGHTS_REFRESH_MINUTES:-60}
     # API não é publicada: só o nginx do frontend fala com ela.
     expose:

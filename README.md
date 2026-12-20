@@ -19,9 +19,7 @@ Abra **http://localhost:8080**. Na primeira subida as migrações rodam sozinhas
 |---|---|
 | Dono (admin) | `admin@demo.com` / `demo1234` |
 | Gerente | `gerente@demo.com` / `demo1234` (PIN 1111) |
-| Operadores (terminal, "Trocar operador") | João 2222 · Marina 3333 · Pedro 4444 (Loja Bairro Novo) |
-
-O terminal por PIN só funciona num navegador em que alguém já entrou uma vez com e-mail e senha (vincula o aparelho à loja).
+| Operadores (terminal de funcionários) | João 2222 · Marina 3333 · Pedro 4444 (Loja Bairro Novo) |
 
 Comandos úteis:
 
@@ -53,7 +51,7 @@ INSTALL_DEV=true docker compose build backend
 docker compose run --rm -e TEST_DATABASE_URL=postgresql+psycopg://caixacerto:SENHA@db:5432/caixacerto_test backend pytest -q
 ```
 
-Use o mesmo usuário/senha do `.env`; o banco `caixacerto_test` é criado e recriado pelos testes. Cobrem: concorrência de estoque (8 vendas simultâneas sobre 5 unidades), idempotência, troco, caixa (diferença, limite de sangria), cancelamento com estorno, limite e baixa FIFO do fiado, permissões, bloqueio de PIN, isolamento entre lojas, custo médio, e as recomendações da AssessorIA.
+Use o mesmo usuário/senha do `.env`; o banco `caixacerto_test` é criado e recriado pelos testes. Cobrem: concorrência de estoque (8 vendas simultâneas sobre 5 unidades), idempotência, troco, caixa (diferença, limite de sangria), cancelamento com estorno, limite e baixa FIFO do fiado, permissões, cadastro, configuração da loja, PIN, recuperação de senha, bloqueio de PIN, isolamento entre lojas, custo médio, e as recomendações da AssessorIA.
 
 ## Desenvolvimento sem Docker
 
@@ -85,11 +83,46 @@ Decisões que corrigem falhas do sistema original documentado:
 | Fiado sem limite nem baixa parcial | Limite por cliente (0 = sem fiado) e baixa FIFO de pagamentos parciais |
 | Lucro estimado | Custo gravado em cada item vendido; lucro bruto real |
 | Datas em UTC | Fuso da loja aplicado nas consultas |
-| Senhas/PIN fracos | bcrypt, bloqueio após 5 PINs errados por 15 min, operador com desconto máximo de 10% e cancelamento só no próprio caixa aberto |
+| Senhas/PIN fracos | bcrypt, PIN único na loja, bloqueio da loja após 5 PINs errados seguidos (ou 20 no período) por 15 min, operador com desconto máximo de 10% e cancelamento só no próprio caixa aberto |
+
+## Cadastro, acesso e recuperação de senha
+
+- **Criar conta**: nome da loja, seu nome, e-mail e senha (mínimo 8 caracteres). Quem cria a conta é o administrador da loja.
+- **Configurar a loja**: ao entrar pela primeira vez, o administrador preenche 4 etapas.
+  1. *Responsável*: nome completo, CPF (validado) e WhatsApp/telefone com DDD.
+  2. *Negócio*: com CNPJ (CNPJ, nome fantasia e razão social) ou autônomo, só com o CPF (nome do negócio); segmento. O CNPJ pode ser alfanumérico (formato oficial a partir de julho de 2026). Sem CNPJ, razão social e regime tributário são ignorados.
+  3. *Endereço*: CEP, rua, número, complemento (opcional), bairro, cidade e UF.
+  4. *Operação*: porte, quantidade de caixas/PDVs e, só com CNPJ, regime tributário.
+
+  Quem se cadastra só com CPF vende e imprime recibos, mas não emite NFC-e; o CNPJ pode ser informado depois em Ajustes (trocar o documento atualiza o tipo CPF/CNPJ). A configuração só roda uma vez; depois, edite em Ajustes.
+- **Entrar**: o dono usa só e-mail e senha. Os funcionários usam o **terminal por PIN** (4 a 6 dígitos), escolhendo a unidade quando houver mais de uma. O PIN é único dentro da loja, então basta ele para identificar o funcionário, o cargo e as telas permitidas; PIN repetido na mesma loja é recusado. A tela do terminal mostra só o nome da loja e as unidades ativas, nunca a lista de funcionários. O terminal fica em `/terminal` e só funciona no navegador em que alguém da loja já entrou uma vez com e-mail e senha; a API recebe o id da loja (`GET /auth/terminal/{store_id}`, `POST /auth/pin`).
+- **Bloqueio do terminal**: a loja é bloqueada por 15 minutos após 5 erros seguidos ou 20 erros no período; o bloqueio de uma loja não afeta as outras.
+- **`SECRET_KEY`**: o índice que garante o PIN único usa a `SECRET_KEY`. Trocar a chave exige **redefinir os PINs** de todos os funcionários (os antigos deixam de funcionar), além de derrubar as sessões abertas.
+- **Esqueci a senha**: a pessoa informa o e-mail e recebe um link (vale 60 minutos, uso único) para cadastrar uma nova senha de no mínimo 8 caracteres. A resposta é a mesma exista ou não a conta, são no máximo 3 pedidos por hora por conta, e pedir um novo link ou usar um deles invalida os outros. Trocar a senha encerra as sessões anteriores. O token vai no fragmento da URL (`#token=`), que não chega a logs de servidor.
+
+Variáveis do `.env` para o e-mail de recuperação:
+
+| Variável | Uso |
+|---|---|
+| `APP_URL` | endereço público do sistema, base do link (padrão `http://localhost:8080`) |
+| `SMTP_HOST`, `SMTP_PORT` | servidor de saída; porta 587 usa STARTTLS e 465 usa SSL (padrão 587) |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | credenciais e remetente |
+
+**Sem `SMTP_HOST`** nenhum e-mail é enviado: o link de redefinição aparece no log do backend (`docker compose logs backend`). Falha ao enviar e-mail é registrada no log e não derruba a requisição.
+
+**Consultas externas** (só o administrador, durante a configuração): ao digitar um CNPJ válido, o servidor envia **o CNPJ** à BrasilAPI para sugerir razão social, nome fantasia e endereço; ao digitar o CEP, envia **o CEP** ao ViaCEP para preencher rua, bairro, cidade e UF. Nenhum outro dado é enviado. Se a consulta falhar, o preenchimento é manual.
+
+## Pedidos e boleto em 3x
+
+- **Pedido do cliente**: registra itens e preços combinados sem mexer no estoque; pode ser editado ou cancelado enquanto aberto. "Gerar venda" cria a venda com os preços do pedido, baixa o estoque e entra no caixa aberto. Se a venda falha (estoque, caixa fechado), o pedido continua aberto; ao cancelar a venda, o pedido reabre.
+- **Boleto 3x**: pagamento "boleto" (exige cliente) em duas modalidades, contadas a partir do dia da venda no fuso da loja: **10/20/30 dias** ou **20/25/30 dias**. Os centavos são divididos para somar o total exato. Boleto não entra no dinheiro esperado do caixa e não serve para receber fiado.
+- **Anexos**: cada parcela guarda o boleto emitido no banco (PDF, PNG ou JPG, até 5 MB) e a linha digitável, para baixar ou remover depois. A nota de venda em PDF lista cada parcela com o vencimento.
+- Gerente/admin dá baixa (e reabre) a parcela; a venda com boleto pago só cancela depois de reabri-lo. Operador vê apenas os próprios pedidos e boletos.
 
 ## Limitações conhecidas (não implementado)
 
-- **Emissão fiscal (NFC-e/SAT)**: o recibo é não fiscal. Integração fiscal exige certificado A1 e um emissor homologado por UF.
+- **Boleto**: o sistema não emite o boleto; ele é emitido no banco e anexado à parcela. A baixa (pagamento) é manual, sem conciliação bancária nem remessa/retorno.
+- **Emissão fiscal (NFC-e/SAT)**: o cupom e a nota de venda em PDF A4 são não fiscais. Integração fiscal exige certificado A1 e um emissor homologado por UF.
 - **Impressora térmica / gaveta / balança**: impressão via navegador (`window.print`); sem driver ESC/POS.
 - **Modo offline**: o PDV depende da API; sem rede, não vende.
 - **Backup**: faça `pg_dump` do volume `pgdata` (ex.: `docker compose exec db pg_dump -U caixacerto caixacerto > backup.sql`).

@@ -1,14 +1,16 @@
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 
 from ..audit import audit
 from ..deps import ADMIN, ANY, Ctx
-from ..errors import not_found
+from ..documents import parse_document
+from ..errors import BusinessError, not_found
 from ..models import Role, Unit, User
 from ..schemas import StoreIn, StoreOut, UnitIn, UnitOut, UserIn, UserOut
-from ..security import hash_secret
+from ..security import hash_secret, pin_key, verify_secret
 from .auth import user_out
 
 router = APIRouter(tags=["loja"])
@@ -21,7 +23,13 @@ def get_store(ctx: Ctx = Depends(ANY)):
 
 @router.put("/store", response_model=StoreOut)
 def update_store(data: StoreIn, ctx: Ctx = Depends(ADMIN)):
-    for k, v in data.model_dump().items():
+    changes = data.model_dump(exclude_unset=True)
+    if "document" in changes and changes["document"] != ctx.store.document:
+        try:
+            ctx.store.doc_type, changes["document"] = parse_document(changes["document"])
+        except ValueError as e:
+            raise BusinessError(str(e)) from None
+    for k, v in changes.items():
         setattr(ctx.store, k, v)
     audit(ctx, "atualizar_loja", "store", ctx.store.id)
     ctx.db.commit()
@@ -75,8 +83,15 @@ def _apply_user(ctx: Ctx, u: User, data: UserIn) -> None:
     u.email = data.email.lower() if data.email else None
     if data.password:
         u.password_hash = hash_secret(data.password)
+        if u.id != ctx.user.id:
+            u.password_changed_at = datetime.now(UTC)
     if data.pin:
-        u.pin_hash = hash_secret(data.pin)
+        key = pin_key(ctx.store_id, data.pin)
+        others = ctx.db.scalars(select(User).where(User.store_id == ctx.store_id, User.pin_hash.is_not(None), User.id != u.id))
+        # pin_key nulo = PIN anterior ao índice, só dá para comparar pelo hash
+        if any(o.pin_key == key if o.pin_key else verify_secret(data.pin, o.pin_hash) for o in others):
+            raise HTTPException(status.HTTP_409_CONFLICT, "Este PIN já é de outro funcionário; escolha outro")
+        u.pin_hash, u.pin_key = hash_secret(data.pin), key
 
 
 @router.post("/users", response_model=UserOut, status_code=201)

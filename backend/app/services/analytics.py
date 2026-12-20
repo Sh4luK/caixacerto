@@ -209,4 +209,5 @@ PAYMENT_LABELS = {
     PaymentMethod.debito.value: "Débito",
     PaymentMethod.credito.value: "Crédito",
     PaymentMethod.fiado.value: "Fiado",
+    PaymentMethod.boleto.value: "Boleto",
 }

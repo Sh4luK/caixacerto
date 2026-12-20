@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import {
-  ArrowLeftRight, BarChart3, Boxes, ChevronDown, CircleDollarSign, Home, LayoutGrid, Leaf, LogOut, MapPin, Package, Receipt, Settings,
+  ArrowLeftRight, BarChart3, Boxes, ChevronDown, CircleDollarSign, ClipboardList, Home, LayoutGrid, Leaf, LogOut, MapPin, Package, Receipt, Settings,
   ShoppingCart, Sparkles, Truck, UserCog, Users, X,
 } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { to: "/pdv", label: "Vender", icon: ShoppingCart, area: "pdv" },
   { to: "/caixa", label: "Caixa", icon: CircleDollarSign, area: "caixa" },
   { to: "/vendas", label: "Vendas", icon: Receipt, area: "vendas" },
+  { to: "/pedidos", label: "Pedidos e boletos", short: "Pedidos", icon: ClipboardList, area: "pedidos" },
   { to: "/clientes", label: "Clientes e fiado", short: "Clientes", icon: Users, area: "clientes" },
   { to: "/produtos", label: "Produtos", icon: Package, area: "produtos" },
   { to: "/estoque", label: "Estoque", icon: Boxes, area: "estoque" },

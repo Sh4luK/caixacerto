@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from .config import get_settings
 from .db import SessionLocal
 from .models import Store
-from .routers import advisor, auth, catalog, operations, store
+from .routers import advisor, auth, catalog, onboarding, operations, orders, store
 from .services import insights
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -55,7 +55,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for r in (auth.router, store.router, catalog.router, operations.router, advisor.router):
+for r in (auth.router, onboarding.router, store.router, catalog.router, operations.router, orders.router, advisor.router):
     app.include_router(r)
 
 

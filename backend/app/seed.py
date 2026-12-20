@@ -8,7 +8,7 @@ Uso: python -m app.seed   (só executa se o banco não tiver lojas)
 """
 import random
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
@@ -37,7 +37,7 @@ from .models import (
     Unit,
     User,
 )
-from .security import hash_secret
+from .security import hash_secret, pin_key
 
 TZ = "America/Sao_Paulo"
 DAYS = 90
@@ -147,9 +147,14 @@ def run() -> None:
     start_day = today - timedelta(days=DAYS - 1)
 
     store = Store(name="Mercado Bom Preço (demo)", doc_type="cnpj", document="00.000.000/0001-00", phone="11 4000-0000",
-                  address="Rua Exemplo, 100 - Centro", timezone=TZ, target_margin=Decimal("28"))
+                  address="Rua Exemplo, 100 - Centro", timezone=TZ, target_margin=Decimal("28"),
+                  segment="mercado", onboarded_at=datetime.now(UTC))
     db.add(store)
     db.flush()
+
+    def pin(value: str) -> dict:
+        return {"pin_hash": hash_secret(value), "pin_key": pin_key(store.id, value)}
+
     u_main = Unit(store_id=store.id, name="Loja Centro", kind="loja")
     u_2 = Unit(store_id=store.id, name="Loja Bairro Novo", kind="loja")
     u_cd = Unit(store_id=store.id, name="Depósito", kind="cd")
@@ -159,12 +164,12 @@ def run() -> None:
         u.created_at = datetime.combine(start_day - timedelta(days=30), time(8), tz)
 
     admin = User(store_id=store.id, name="Roberto (dono)", email="admin@demo.com", password_hash=hash_secret("demo1234"),
-                 pin_hash=hash_secret("9999"), role=Role.admin)
+                 **pin("9999"), role=Role.admin)
     carla = User(store_id=store.id, name="Carla (gerente)", email="gerente@demo.com", password_hash=hash_secret("demo1234"),
-                 pin_hash=hash_secret("1111"), role=Role.gerente)
-    joao = User(store_id=store.id, name="João", pin_hash=hash_secret("2222"), role=Role.operador, unit_id=u_main.id)
-    marina = User(store_id=store.id, name="Marina", pin_hash=hash_secret("3333"), role=Role.operador, unit_id=u_main.id)
-    pedro = User(store_id=store.id, name="Pedro", pin_hash=hash_secret("4444"), role=Role.operador, unit_id=u_2.id)
+                 **pin("1111"), role=Role.gerente)
+    joao = User(store_id=store.id, name="João", **pin("2222"), role=Role.operador, unit_id=u_main.id)
+    marina = User(store_id=store.id, name="Marina", **pin("3333"), role=Role.operador, unit_id=u_main.id)
+    pedro = User(store_id=store.id, name="Pedro", **pin("4444"), role=Role.operador, unit_id=u_2.id)
     db.add_all([admin, carla, joao, marina, pedro])
     db.flush()
 

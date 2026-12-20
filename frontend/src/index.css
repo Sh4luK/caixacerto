@@ -23,6 +23,14 @@
   .input { @apply w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base sm:py-2.5 sm:text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-700 focus:ring-4 focus:ring-brand-100 disabled:bg-slate-100; }
   .label { @apply mb-1.5 block text-xs font-medium text-slate-600; }
 
+  /* Telas de acesso (login, cadastro, configuração e terminal) */
+  .auth-title { @apply font-display font-extrabold leading-none tracking-[-0.04em]; }
+  .auth-label { @apply mb-1.5 block text-sm font-medium text-ink; }
+  .auth-input { @apply min-h-[48px] w-full rounded-full border border-slate-300 bg-white px-5 py-2.5 text-base text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-700 focus:ring-4 focus:ring-brand-100 disabled:opacity-60 sm:text-sm; }
+  .auth-btn { @apply lg-ink press inline-flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50; }
+  .auth-btn-alt { @apply inline-flex min-h-[48px] select-none items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-6 text-sm font-medium text-ink transition hover:border-ink/40 disabled:opacity-50; }
+  .auth-link { @apply inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 underline-offset-4 hover:underline; }
+
   /* Tabelas */
   .th { @apply px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500; }
   .td { @apply px-4 py-3 text-sm; }
