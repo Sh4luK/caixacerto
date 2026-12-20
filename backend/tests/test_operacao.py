@@ -174,10 +174,11 @@ def test_permissoes_operador(admin, store_setup, client):
 
 
 def test_pin_bloqueia_apos_tentativas(admin, client):
-    u = admin.post("/users", {"name": "Op", "role": "operador", "pin": "4321"}, expect=201).json()
+    admin.post("/users", {"name": "Op", "role": "operador", "pin": "4321"}, expect=201)
+    store_id = admin.get("/store")["id"]
     for _ in range(5):
-        assert client.post("/auth/pin", json={"user_id": u["id"], "pin": "0000"}).status_code == 401
-    assert client.post("/auth/pin", json={"user_id": u["id"], "pin": "4321"}).status_code == 429
+        assert client.post("/auth/pin", json={"store_id": store_id, "pin": "0000"}).status_code == 401
+    assert client.post("/auth/pin", json={"store_id": store_id, "pin": "4321"}).status_code == 429
 
 
 def test_isolamento_entre_lojas(admin, store_setup, client):

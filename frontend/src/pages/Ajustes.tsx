@@ -20,7 +20,7 @@ export default function Ajustes() {
   const users = useQuery({ queryKey: ["users"], queryFn: () => get<User[]>("/users") });
 
   const saveStore = useMutation({
-    mutationFn: () => put("/store", { name: s!.name, document: s!.document || null, phone: s!.phone || null, address: s!.address || null, pix_key: s!.pix_key || null, timezone: s!.timezone, allow_negative_stock: s!.allow_negative_stock, target_margin: parseNum(margin).toFixed(2) }),
+    mutationFn: () => put("/store", { name: s!.name, document: s!.document || null, phone: s!.phone || null, address: s!.address || null, pix_key: s!.pix_key || null, legal_name: s!.legal_name?.trim() || null, segment: s!.segment || null, size: s!.size || null, register_count: s!.register_count || null, tax_regime: s!.doc_type === "cnpj" ? s!.tax_regime || null : null, timezone: s!.timezone, allow_negative_stock: s!.allow_negative_stock, target_margin: parseNum(margin).toFixed(2) }),
     onSuccess: async () => { await reload(); setSaved(true); setTimeout(() => setSaved(false), 2500); },
   });
   const saveUser = useMutation({
@@ -42,9 +42,14 @@ export default function Ajustes() {
           {s && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2"><Field label="Nome"><input className="input" autoComplete="organization" value={s.name} onChange={set("name")} /></Field></div>
-              <Field label="CNPJ/CPF"><input className="input" inputMode="numeric" autoComplete="off" value={s.document ?? ""} onChange={set("document")} /></Field>
+              <Field label="CNPJ/CPF" hint="Quem usa CPF pode trocar por um CNPJ aqui."><input className="input" inputMode="numeric" autoComplete="off" value={s.document ?? ""} onChange={set("document")} /></Field>
               <Field label="Telefone"><input className="input" type="tel" inputMode="tel" autoComplete="tel" value={s.phone ?? ""} onChange={set("phone")} /></Field>
               <div className="sm:col-span-2"><Field label="Endereço"><input className="input" autoComplete="street-address" value={s.address ?? ""} onChange={set("address")} /></Field></div>
+              <Field label="Razão social"><input className="input" autoComplete="off" maxLength={160} value={s.legal_name ?? ""} onChange={set("legal_name")} /></Field>
+              <Field label="Segmento"><select className="input" value={s.segment ?? ""} onChange={(e) => setS({ ...s, segment: e.target.value || null })}><option value="">Não informado</option>{[["mercado", "Mercado"], ["padaria", "Padaria"], ["hortifruti", "Hortifrúti"], ["conveniencia", "Conveniência"], ["acougue", "Açougue"], ["bebidas", "Bebidas"], ["outro", "Outro"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+              <Field label="Porte"><select className="input" value={s.size ?? ""} onChange={(e) => setS({ ...s, size: e.target.value || null })}><option value="">Não informado</option>{[["mei", "MEI"], ["me", "Microempresa"], ["pequena", "Pequena empresa"], ["media", "Média empresa"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+              <Field label="Caixas/PDVs"><input className="input" inputMode="numeric" autoComplete="off" maxLength={2} value={s.register_count ?? ""} onChange={(e) => setS({ ...s, register_count: Number(e.target.value.replace(/\D/g, "")) || null })} /></Field>
+              {s.doc_type === "cnpj" && <Field label="Regime tributário"><select className="input" value={s.tax_regime ?? ""} onChange={(e) => setS({ ...s, tax_regime: e.target.value || null })}><option value="">Não informado</option>{[["mei", "MEI"], ["simples_nacional", "Simples Nacional"], ["lucro_presumido", "Lucro Presumido"], ["lucro_real", "Lucro Real"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>}
               <Field label="Chave Pix"><input className="input" autoComplete="off" autoCapitalize="none" value={s.pix_key ?? ""} onChange={set("pix_key")} /></Field>
               <Field label="Fuso horário"><input className="input" autoComplete="off" autoCapitalize="none" value={s.timezone} onChange={set("timezone")} /></Field>
               <Field label="Margem-alvo (%)" hint="Referência da AssessorIA para preços e margens."><input className="input" inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} /></Field>
@@ -87,7 +92,7 @@ export default function Ajustes() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Perfil"><select className="input" value={uf.role} disabled={uf.id === me?.id} onChange={(e) => setUf({ ...uf, role: e.target.value as Role })}>{(["operador", "gerente", "admin"] as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
               <Field label="Unidade"><select className="input" value={uf.unit_id} onChange={(e) => setUf({ ...uf, unit_id: e.target.value })}><option value="">Todas</option>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
-              <Field label="PIN (4 a 8 dígitos)" hint={uf.id ? "Em branco mantém o atual." : "Login rápido no terminal do caixa."}><input className="input" inputMode="numeric" autoComplete="off" maxLength={8} value={uf.pin} onChange={(e) => setUf({ ...uf, pin: e.target.value.replace(/\D/g, "") })} /></Field>
+              <Field label="PIN (4 a 6 dígitos)" hint={(uf.id ? "Em branco mantém o atual. " : "") + "Deve ser único na loja; login rápido no terminal."}><input className="input" inputMode="numeric" autoComplete="off" maxLength={6} value={uf.pin} onChange={(e) => setUf({ ...uf, pin: e.target.value.replace(/\D/g, "") })} /></Field>
               <Field label="E-mail"><input className="input" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" value={uf.email} onChange={(e) => setUf({ ...uf, email: e.target.value })} /></Field>
               <div className="sm:col-span-2"><Field label="Senha (mín. 8)" hint={uf.id ? "Em branco mantém a atual." : "Necessária para acesso com e-mail."}><input className="input" type="password" autoComplete="new-password" value={uf.password} onChange={(e) => setUf({ ...uf, password: e.target.value })} /></Field></div>
             </div>

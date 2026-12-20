@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -11,6 +13,11 @@ ALGORITHM = "HS256"
 
 def hash_secret(value: str) -> str:
     return bcrypt.hashpw(value.encode(), bcrypt.gensalt(rounds=12)).decode()
+
+
+def pin_key(store_id: uuid.UUID, pin: str) -> str:
+    """Índice do PIN dentro da loja. Trocar SECRET_KEY exige redefinir os PINs."""
+    return hmac.new(get_settings().secret_key.encode(), f"pin:{store_id}:{pin}".encode(), hashlib.sha256).hexdigest()
 
 
 def verify_secret(value: str, hashed: str | None) -> bool:

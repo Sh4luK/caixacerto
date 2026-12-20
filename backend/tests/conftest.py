@@ -10,6 +10,7 @@ os.environ["DATABASE_URL"] = TEST_URL
 os.environ["INSIGHTS_REFRESH_MINUTES"] = "0"
 os.environ.setdefault("SECRET_KEY", "test-" + "x" * 40)
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["SMTP_HOST"] = ""  # nunca enviar e-mail de verdade nos testes
 os.environ["ADVISOR_MODEL"] = "claude-opus-5-5"  # o .env local pode estar em modo de teste (fake)
 
 
@@ -99,6 +100,6 @@ def store_setup(admin):
 
 def make_user(admin: Api, client, role: str, pin: str, name: str = "Func"):
     u = admin.post("/users", {"name": name, "role": role, "pin": pin}, expect=201).json()
-    r = client.post("/auth/pin", json={"user_id": u["id"], "pin": pin})
+    r = client.post("/auth/pin", json={"store_id": admin.get("/store")["id"], "pin": pin})
     assert r.status_code == 200, r.text
     return Api(client, r.json()["access_token"]), u

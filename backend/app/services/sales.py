@@ -11,7 +11,9 @@ from ..models import (
     Credit,
     CreditStatus,
     Customer,
+    CustomerOrder,
     MovementKind,
+    OrderStatus,
     PaymentMethod,
     Product,
     Role,
@@ -22,6 +24,7 @@ from ..models import (
     Store,
 )
 from ..schemas import SaleIn
+from . import boletos as boleto_svc
 from . import cash as cash_svc
 from . import credit as credit_svc
 from .money import money, qty
@@ -102,6 +105,7 @@ def create_sale(ctx: Ctx, data: SaleIn) -> Sale:
         raise BusinessError("Troco só é permitido sobre pagamento em dinheiro")
 
     fiado_amount = money(sum((p.amount for p in data.payments if p.method == PaymentMethod.fiado), Decimal("0")))
+    boleto_amount = money(sum((p.amount for p in data.payments if p.method == PaymentMethod.boleto), Decimal("0")))
     customer = None
     if data.customer_id:
         customer = db.get(Customer, data.customer_id)
@@ -113,6 +117,12 @@ def create_sale(ctx: Ctx, data: SaleIn) -> Sale:
         db.execute(select(Customer.id).where(Customer.id == customer.id).with_for_update())
         credit_svc.check_limit(db, customer, fiado_amount)
 
+    if boleto_amount > 0:
+        if not customer:
+            raise BusinessError("Venda em boleto exige cliente")
+        if not data.boleto_plan:
+            raise BusinessError("Escolha os prazos do boleto")
+
     number = db.scalar(
         update(Store).where(Store.id == ctx.store_id).values(sale_seq=Store.sale_seq + 1).returning(Store.sale_seq)
     )
@@ -123,6 +133,7 @@ def create_sale(ctx: Ctx, data: SaleIn) -> Sale:
         number=number, client_ref=data.client_ref, subtotal=money(subtotal),
         list_subtotal=money(list_subtotal), discount=discount, total=total,
         cost_total=money(cost_total), change_given=change, items=items,
+        boleto_plan=data.boleto_plan if boleto_amount > 0 else None,
     )
     # dinheiro é gravado líquido do troco
     remaining_change = change
@@ -134,6 +145,8 @@ def create_sale(ctx: Ctx, data: SaleIn) -> Sale:
             remaining_change -= dec
         if amount > 0:
             sale.payments.append(SalePayment(method=p.method, amount=amount))
+    if boleto_amount > 0:
+        sale.boletos = boleto_svc.build(ctx.store_id, customer.id, boleto_amount, data.boleto_plan, today)
     db.add(sale)
     db.flush()
 
@@ -171,6 +184,8 @@ def cancel_sale(ctx: Ctx, sale: Sale, reason: str) -> Sale:
     if credit and credit.paid_amount > 0:
         raise BusinessError("Fiado desta venda já recebeu pagamento; não é possível cancelar automaticamente")
 
+    boleto_svc.cancel_for_sale(db, sale)
+
     cash_amount = money(sum((p.amount for p in sale.payments if p.method == PaymentMethod.dinheiro), Decimal("0")))
     if cash_amount > 0:
         session = cash_svc.require_open_session(db, sale.unit_id, ctx.user.id)
@@ -188,6 +203,10 @@ def cancel_sale(ctx: Ctx, sale: Sale, reason: str) -> Sale:
         )
     if credit:
         credit.status = CreditStatus.cancelado
+
+    # o pedido de origem volta a ficar aberto para poder ser refeito
+    for order in db.scalars(select(CustomerOrder).where(CustomerOrder.sale_id == sale.id).with_for_update()):
+        order.status, order.sale_id = OrderStatus.aberto, None
 
     sale.status = SaleStatus.cancelada
     sale.cancelled_at = datetime.now(UTC)

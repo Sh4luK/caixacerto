@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 
 from ..audit import audit
@@ -39,7 +39,9 @@ from ..schemas import (
     StockMovementOut,
     TransferIn,
 )
+from ..services import boletos as boleto_svc
 from ..services import cash as cash_svc
+from ..services import sale_pdf
 from ..services import sales as sales_svc
 from ..services.money import money
 from ..services.stock import apply_movement, lock_stock
@@ -142,9 +144,10 @@ def sale_out(ctx: Ctx, s: Sale) -> SaleOut:
     o = SaleOut.model_validate(s)
     u = ctx.db.get(User, s.user_id)
     o.user_name = u.name if u else None
-    if s.customer_id:
-        c = ctx.db.get(Customer, s.customer_id)
-        o.customer_name = c.name if c else None
+    c = ctx.db.get(Customer, s.customer_id) if s.customer_id else None
+    if c:
+        o.customer_name = c.name
+        o.boletos = [boleto_svc.to_out(b, s, c, ctx.store.timezone) for b in s.boletos]
     return o
 
 
@@ -175,12 +178,23 @@ def list_sales(
     return [sale_out(ctx, s) for s in ctx.db.scalars(stmt.order_by(Sale.created_at.desc()).offset(offset).limit(limit))]
 
 
-@router.get("/sales/{sid}", response_model=SaleOut)
-def get_sale(sid: uuid.UUID, ctx: Ctx = Depends(ANY)):
+def readable_sale(ctx: Ctx, sid: uuid.UUID) -> Sale:
     s = ctx.db.get(Sale, sid)
     if not s or s.store_id != ctx.store_id or (ctx.user.role == Role.operador and s.user_id != ctx.user.id):
         raise not_found("Venda")
-    return sale_out(ctx, s)
+    return s
+
+
+@router.get("/sales/{sid}", response_model=SaleOut)
+def get_sale(sid: uuid.UUID, ctx: Ctx = Depends(ANY)):
+    return sale_out(ctx, readable_sale(ctx, sid))
+
+
+@router.get("/sales/{sid}/pdf", response_class=Response)
+def get_sale_pdf(sid: uuid.UUID, ctx: Ctx = Depends(ANY)):
+    s = readable_sale(ctx, sid)
+    return Response(sale_pdf.render(ctx.db, ctx.store, s), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="venda-{s.number}.pdf"'})
 
 
 @router.post("/sales/{sid}/cancel", response_model=SaleOut)

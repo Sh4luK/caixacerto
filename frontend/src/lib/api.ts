@@ -32,7 +32,9 @@ function detail(body: unknown): string {
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData; raw?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (storage.token) headers.Authorization = `Bearer ${storage.token}`;
-  if (storage.unit) headers["X-Unit-Id"] = storage.unit;
+  // A carga inicial não manda a unidade guardada: ela pode ser de outra loja usada antes neste aparelho.
+  const bootstrap = !opts.method && opts.body === undefined && (path === "/store" || path === "/units");
+  if (storage.unit && !bootstrap) headers["X-Unit-Id"] = storage.unit;
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) {
@@ -65,6 +67,9 @@ export async function download(path: string, filename: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // alguns navegadores de celular só leem o blob depois do clique
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

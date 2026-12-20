@@ -12,7 +12,11 @@ export const d = (v: string | null | undefined) => {
 };
 export const shortDate = (v: string) => { const [, m, day] = v.slice(0, 10).split("-"); return `${day}/${m}`; };
 
-export const paymentLabel: Record<string, string> = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", credito: "Crédito", fiado: "Fiado" };
+export const paymentLabel: Record<string, string> = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", credito: "Crédito", fiado: "Fiado", boleto: "Boleto" };
+export const boletoPlans = [
+  { id: "10_20_30", days: [10, 20, 30], label: "10, 20 e 30 dias" },
+  { id: "20_25_30", days: [20, 25, 30], label: "20, 25 e 30 dias" },
+] as const;
 export const roleLabel: Record<string, string> = { admin: "Administrador", gerente: "Gerente", operador: "Operador de caixa" };
 
 /** Converte "12,50" ou "12.50" em número. */
